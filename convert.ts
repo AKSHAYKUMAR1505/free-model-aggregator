@@ -35,4 +35,17 @@ if (route.startsWith('openai-') && body.max_completion_tokens != null) {
   }
   body.max_tokens = body.max_completion_tokens;
 }
+if (route === 'openai-to-gemini') {
+  const hasRemoteImage = body.messages.some(m =>
+    Array.isArray(m.content) && m.content.some(part => {
+      if (part?.type !== 'image_url') return false;
+      const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
+      return typeof url === 'string' && !/^data:/i.test(url);
+    }),
+  );
+  if (hasRemoteImage) {
+    console.error('Remote image URLs are not supported on the openai-to-gemini route; use an inline data: image.');
+    process.exit(1);
+  }
+}
 console.log(JSON.stringify(convert(body, model), null, 2));

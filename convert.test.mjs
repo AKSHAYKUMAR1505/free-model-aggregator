@@ -90,3 +90,24 @@ test('single stop string and stop array survive both OpenAI conversions', () => 
   assert.equal(arrGemini.status, 0, arrGemini.stderr);
   assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
 });
+test('openai-to-gemini rejects remote image URLs without leaking them and keeps data URLs', () => {
+  const remoteUrl = 'https://example.org/secret-path.png';
+  const remote = run('openai-to-gemini', {
+    messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: remoteUrl } }] }],
+  });
+  assert.equal(remote.status, 1);
+  assert.equal(remote.stdout, '');
+  assert.doesNotMatch(remote.stderr, /secret-path|example\.org/);
+
+  const mixed = run('openai-to-gemini', {
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image_url', image_url: { url: remoteUrl } }] }],
+  });
+  assert.equal(mixed.status, 1);
+  assert.equal(mixed.stdout, '');
+
+  const inline = run('openai-to-gemini', {
+    messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' } }] }],
+  });
+  assert.equal(inline.status, 0, inline.stderr);
+  assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
+});

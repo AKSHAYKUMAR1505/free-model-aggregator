@@ -460,9 +460,22 @@ function openAIChunk(model, delta, finish, usage) {
     if (usage !== null) chunk.usage = usage;
     return chunk;
 }
+function sseDecoder() {
+    const decoder = new TextDecoder();
+    let afterCR = false;
+    return (chunk)=>{
+        let text = decoder.decode(chunk, {
+            stream: chunk !== undefined
+        });
+        if (!text) return '';
+        if (afterCR && text.startsWith('\n')) text = text.slice(1);
+        afterCR = text.endsWith('\r');
+        return text.replace(/\r\n?/g, '\n');
+    };
+}
 export async function* anthropicSSEToOpenAI(upstream, model) {
     const reader = upstream.getReader();
-    const decoder = new TextDecoder();
+    const decode = sseDecoder();
     let buffer = '';
     let toolIndex = -1;
     let started = false;
@@ -495,9 +508,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
         for(;;){
             const { value, done } = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, {
-                stream: true
-            }).replace(/\r\n/g, '\n');
+            buffer += decode(value);
             let at = buffer.indexOf('\n\n');
             while(at !== -1){
                 const frame = buffer.slice(0, at);
@@ -761,7 +772,7 @@ export function geminiToOpenAIResponse(body, model) {
 }
 export async function* geminiSSEToOpenAI(upstream, model) {
     const reader = upstream.getReader();
-    const decoder = new TextDecoder();
+    const decode = sseDecoder();
     let buffer = '';
     let started = false;
     let callIndex = 0;
@@ -786,9 +797,7 @@ export async function* geminiSSEToOpenAI(upstream, model) {
         for(;;){
             const { value, done } = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, {
-                stream: true
-            }).replace(/\r\n/g, '\n');
+            buffer += decode(value);
             let at = buffer.indexOf('\n\n');
             while(at !== -1){
                 const frame = buffer.slice(0, at);
@@ -862,7 +871,7 @@ export function sseEvent(event, data) {
 }
 export async function* anthropicEventsFromOpenAI(upstream, model) {
     const reader = upstream.getReader();
-    const decoder = new TextDecoder();
+    const decode = sseDecoder();
     let buffer = '';
     let started = false;
     let finished = false;
@@ -1028,9 +1037,7 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
         for(;;){
             const { value, done } = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, {
-                stream: true
-            }).replace(/\r\n/g, '\n');
+            buffer += decode(value);
             let at = buffer.indexOf('\n\n');
             while(at !== -1){
                 const frame = buffer.slice(0, at);
@@ -1040,7 +1047,7 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
                 at = buffer.indexOf('\n\n');
             }
         }
-        buffer += decoder.decode();
+        buffer += decode();
         if (buffer.trim() !== '') {
             for (const event of eventsOfFrame(buffer))yield event;
             if (finished) return;

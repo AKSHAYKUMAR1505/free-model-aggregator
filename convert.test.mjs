@@ -111,3 +111,32 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
+
+test('anthropicEventsFromOpenAI stops at the first [DONE] sentinel', async () => {
+  const { anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
+  const frame = (s) => 'data: ' + s + '\n\n';
+  const text = (value) => frame(JSON.stringify({ choices: [{ delta: { content: value } }] }));
+  const sameChunk = text('first') + frame('[DONE]') + text('late') + frame('[DONE]');
+  const out1 = [];
+  for await (const chunk of anthropicEventsFromOpenAI(new Response(sameChunk).body, 'demo')) {
+    out1.push(chunk);
+  }
+  assert.match(out1.join(''), /first/);
+  assert.doesNotMatch(out1.join(''), /late/);
+
+  // Trailing chunk and open stream: generator terminates after first [DONE].
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(text('first') + frame('[DONE]')));
+      controller.enqueue(encoder.encode(text('later-chunk')));
+      // intentionally keep stream open
+    },
+  });
+  const out2 = [];
+  for await (const chunk of anthropicEventsFromOpenAI(stream, 'demo')) {
+    out2.push(chunk);
+  }
+  assert.match(out2.join(''), /first/);
+  assert.doesNotMatch(out2.join(''), /later-chunk/);
+});

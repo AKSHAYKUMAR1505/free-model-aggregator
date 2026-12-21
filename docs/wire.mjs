@@ -935,7 +935,7 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
             const payload = trimmed.slice(5).trim();
             if (payload === '[DONE]') {
                 out.push(...startEvents(), ...finishEvents(pendingStop ?? 'end_turn'));
-                continue;
+                break;
             }
             let chunk;
             try {
@@ -1031,11 +1031,15 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
                 const frame = buffer.slice(0, at);
                 buffer = buffer.slice(at + 2);
                 for (const event of eventsOfFrame(frame))yield event;
+                if (finished) return;
                 at = buffer.indexOf('\n\n');
             }
         }
         buffer += decoder.decode();
-        if (buffer.trim() !== '') for (const event of eventsOfFrame(buffer))yield event;
+        if (buffer.trim() !== '') {
+            for (const event of eventsOfFrame(buffer))yield event;
+            if (finished) return;
+        }
     } finally{
         reader.releaseLock();
     }

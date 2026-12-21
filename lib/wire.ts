@@ -213,6 +213,8 @@ export function openAIToAnthropic(body: Json, model: string): Json {
   const content: Json[] = [];
   const text = typeof message.content === 'string' ? message.content : textOf(message.content);
   if (text !== '') content.push({ type: 'text', text });
+  const refusal = typeof message.refusal === 'string' && message.refusal.trim() !== '' ? message.refusal : null;
+  if (refusal !== null && refusal !== text) content.push({ type: 'text', text: refusal });
   const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
   for (const call of calls) {
     if (!isRecord(call) || !isRecord(call.function)) continue;
@@ -231,7 +233,7 @@ export function openAIToAnthropic(body: Json, model: string): Json {
     role: 'assistant',
     model,
     content,
-    stop_reason: stopReasonOf(choice.finish_reason),
+    stop_reason: refusal !== null ? 'refusal' : stopReasonOf(choice.finish_reason),
     stop_sequence: null,
     usage: { input_tokens: numberOrZero(usage.prompt_tokens), output_tokens: numberOrZero(usage.completion_tokens) },
   };

@@ -111,3 +111,43 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
+
+test('openai-to-gemini preserves seed and penalty controls including zero and omits unset', () => {
+  const full = run('openai-to-gemini', {
+    ...chat,
+    max_tokens: 128,
+    temperature: 0.4,
+    top_p: 0.9,
+    seed: 42,
+    frequency_penalty: 0.3,
+    presence_penalty: 0.2,
+  });
+  assert.equal(full.status, 0, full.stderr);
+  assert.deepEqual(JSON.parse(full.stdout).generationConfig, {
+    maxOutputTokens: 128,
+    temperature: 0.4,
+    topP: 0.9,
+    seed: 42,
+    frequencyPenalty: 0.3,
+    presencePenalty: 0.2,
+  });
+
+  const zeros = run('openai-to-gemini', {
+    ...chat,
+    temperature: 0,
+    seed: 0,
+    frequency_penalty: 0,
+    presence_penalty: 0,
+  });
+  assert.equal(zeros.status, 0, zeros.stderr);
+  assert.deepEqual(JSON.parse(zeros.stdout).generationConfig, {
+    temperature: 0,
+    seed: 0,
+    frequencyPenalty: 0,
+    presencePenalty: 0,
+  });
+
+  const omitted = run('openai-to-gemini', chat);
+  assert.equal(omitted.status, 0, omitted.stderr);
+  assert.equal(JSON.parse(omitted.stdout).generationConfig, undefined);
+});

@@ -7,7 +7,8 @@
 // reasons, images and JSON mode preserved. Everything is a pure function of its arguments: no clock,
 // no randomness, so the same body and the same provider answer give the same bytes on a replay.
 
-import { isRecord, type Json } from './providers.ts';
+import { isRecord } from './record.ts';
+import type { Json } from './providers.ts';
 
 /** One model the entry serves, as GET /v1/models lists it. */
 export interface ServedModel {

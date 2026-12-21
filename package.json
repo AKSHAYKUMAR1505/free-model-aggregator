@@ -1,1 +1,27 @@
-{"type":"module"}
+{
+  "name": "free-model-aggregator",
+  "version": "0.1.0",
+  "description": "Offline chat request conversion and explicit model fallback for Ollama and OpenRouter",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:AryanPatelx/free-model-aggregator",
+  "homepage": "https://aryanpatelx.github.io/free-model-aggregator/",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "fma": "dist/cli.mjs"
+  },
+  "exports": {
+    ".": "./dist/convert.mjs",
+    "./router": "./dist/router.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepack": "node build.mjs"
+  }
+}

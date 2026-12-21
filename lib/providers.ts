@@ -27,6 +27,7 @@
 // randomness, so `node main.ts --list` and the register body build the same document (main.ts prints or
 // posts this one object).
 
+import { isRecord } from './record.ts';
 import { readFileSync } from 'node:fs';
 
 export type Wire = 'openai' | 'anthropic' | 'gemini';
@@ -37,7 +38,7 @@ export const RATINGS_SCHEMA = 'free-model-aggregator-01/ratings/v1';
 export const WORKLOAD_SCHEMA = 'free-model-aggregator-01/workload/v1';
 
 export type Json = Record<string, unknown>;
-export const isRecord = (v: unknown): v is Json => v !== null && typeof v === 'object' && !Array.isArray(v);
+export { isRecord } from './record.ts';
 
 /** One provider as the brief lists it. `base` is the base path (or absolute URL) its routes hang off. */
 export interface ProviderDirectoryEntry {

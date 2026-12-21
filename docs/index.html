@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Free Model Aggregator · Request converter</title>
+<link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script></head>
+<body><main>
+<header><strong><span class="icon" aria-hidden="true">⇄</span> Free Model Aggregator</strong><a href="https://github.com/AryanPatelx/free-model-aggregator">GitHub ↗</a></header>
+<h1>Translate a chat request</h1>
+<p>Check how messages and settings map between APIs. Conversion runs in this tab.</p>
+<div class="bar"><label>Conversion<select id="route">
+<option value="openai-to-anthropic">OpenAI → Anthropic</option>
+<option value="openai-to-gemini">OpenAI → Gemini</option>
+<option value="anthropic-to-openai">Anthropic → OpenAI</option>
+</select></label>
+<label id="target">Target model<input id="model" value="example-model" autocomplete="off"></label>
+<button id="sample">Load example</button></div>
+<section>
+<article><div class="top"><label for="input">Input JSON</label><button id="clear">Clear</button></div>
+<textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea></article>
+<article><div class="top"><label for="output">Converted JSON</label><button id="copy">Copy JSON</button></div>
+<textarea id="output" readonly spellcheck="false"></textarea></article>
+</section>
+<p id="status" role="status"></p>
+<footer>Use synthetic examples and keep keys out of requests. Unsupported fields may be omitted. Inspect the result before sending it to a provider. <a href="https://github.com/AryanPatelx/free-model-aggregator/issues">Report a conversion issue ↗</a></footer>
+</main></body></html>

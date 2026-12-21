@@ -665,6 +665,9 @@ export function openAIToGeminiRequest(body, model) {
     if (typeof body.max_tokens === 'number') generationConfig.maxOutputTokens = body.max_tokens;
     if (typeof body.temperature === 'number') generationConfig.temperature = body.temperature;
     if (typeof body.top_p === 'number') generationConfig.topP = body.top_p;
+    if (typeof body.seed === 'number') generationConfig.seed = body.seed;
+    if (typeof body.frequency_penalty === 'number') generationConfig.frequencyPenalty = body.frequency_penalty;
+    if (typeof body.presence_penalty === 'number') generationConfig.presencePenalty = body.presence_penalty;
     if (typeof body.stop === 'string') generationConfig.stopSequences = [
         body.stop
     ];

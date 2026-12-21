@@ -111,3 +111,26 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
+
+for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+  test(route + ' validates every function argument object without echoing input', () => {
+    const call = (id, args) => ({id, type:'function', function:{name:'lookup', arguments:args}});
+    const convert = args => run(route, {messages:[
+      {role:'assistant', tool_calls:[call('one', '{}'), call('two', args)]}
+    ]});
+    for (const bad of ['{private-marker', '["private-marker"]', 'null', '5', '"private-marker"', '']) {
+      const result = convert(bad);
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /arguments.*object/i);
+      assert.doesNotMatch(result.stderr, /private-marker/);
+    }
+    for (const args of ['{}', '{"term":"demo"}', {term:'demo'}]) {
+      const result = convert(args);
+      assert.equal(result.status, 0, result.stderr);
+      const body = JSON.parse(result.stdout);
+      const actual = body.messages?.[0].content[1].input ?? body.contents[0].parts[1].functionCall.args;
+      assert.deepEqual(actual, typeof args === 'string' ? JSON.parse(args) : args);
+    }
+  });
+}

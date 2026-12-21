@@ -1,4 +1,13 @@
 import { openAIToAnthropicRequest, openAIToGeminiRequest, anthropicToOpenAI } from './wire.mjs';
+import { isRecord } from './record.mjs';
+function validArguments(value) {
+    if (typeof value !== 'string') return isRecord(value);
+    try {
+        return isRecord(JSON.parse(value));
+    } catch  {
+        return false;
+    }
+}
 const routes = new Map([
     [
         'openai-to-anthropic',
@@ -40,6 +49,14 @@ export function convertRequest(route, model, input) {
             throw new Error('Expected a positive max_completion_tokens without conflicting max_tokens.');
         }
         body.max_tokens = body.max_completion_tokens;
+    }
+    if (route.startsWith('openai-')) {
+        for (const message of body.messages){
+            if (message.role !== 'assistant' || message.tool_calls == null) continue;
+            if (!Array.isArray(message.tool_calls) || !message.tool_calls.every((call)=>validArguments(call?.function?.arguments))) {
+                throw new Error('Expected tool call arguments to be a JSON object.');
+            }
+        }
     }
     if (route === 'openai-to-gemini') {
         const hasRemoteImage = body.messages.some((m)=>Array.isArray(m.content) && m.content.some((part)=>{

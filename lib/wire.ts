@@ -313,7 +313,8 @@ export function openAIToAnthropicRequest(body: Json, model: string): Json {
   if (systemParts.length > 0) out.system = systemParts.join('\n');
   if (typeof body.temperature === 'number') out.temperature = body.temperature;
   if (typeof body.top_p === 'number') out.top_p = body.top_p;
-  if (Array.isArray(body.stop) && body.stop.length > 0) out.stop_sequences = body.stop;
+  if (typeof body.stop === 'string') out.stop_sequences = [body.stop];
+  else if (Array.isArray(body.stop) && body.stop.length > 0) out.stop_sequences = body.stop;
   if (Array.isArray(body.tools)) {
     const tools = body.tools.flatMap((raw) => {
       if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
@@ -529,7 +530,8 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
   if (typeof body.max_tokens === 'number') generationConfig.maxOutputTokens = body.max_tokens;
   if (typeof body.temperature === 'number') generationConfig.temperature = body.temperature;
   if (typeof body.top_p === 'number') generationConfig.topP = body.top_p;
-  if (Array.isArray(body.stop) && body.stop.length > 0) generationConfig.stopSequences = body.stop;
+  if (typeof body.stop === 'string') generationConfig.stopSequences = [body.stop];
+  else if (Array.isArray(body.stop) && body.stop.length > 0) generationConfig.stopSequences = body.stop;
   const format = isRecord(body.response_format) ? body.response_format.type : undefined;
   if (format === 'json_object' || format === 'json_schema' || body.json === true) generationConfig.responseMimeType = 'application/json';
   if (Object.keys(generationConfig).length > 0) out.generationConfig = generationConfig;

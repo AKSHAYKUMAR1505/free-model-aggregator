@@ -20,6 +20,23 @@ test('OpenAI to Anthropic and back preserves system text and Unicode', () => {
   assert.equal(back.status,0,back.stderr);
   assert.deepEqual(JSON.parse(back.stdout).messages,chat.messages);
 });
+for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+  test(route + ' requires a conversation turn after separating system instructions', () => {
+    for (const messages of [[system], [system, system]]) {
+      const rejected = run(route, {messages});
+      assert.equal(rejected.status, 1);
+      assert.equal(rejected.stdout, '');
+      assert.match(rejected.stderr, /conversation/i);
+    }
+    assert.equal(run(route, chat).status, 0);
+    const image = {type:'image_url', image_url:{url:'data:image/png;base64,iVBORw0KGgo='}};
+    const accepted = run(route, {messages:[system, {role:'user', content:[image]}]});
+    assert.equal(accepted.status, 0, accepted.stderr);
+    const body = JSON.parse(accepted.stdout);
+    assert.equal((body.messages ?? body.contents).length, 1);
+  });
+}
+
 test('Gemini receives user text', () => {
   const result = run('openai-to-gemini',chat);
   assert.equal(result.status,0,result.stderr);

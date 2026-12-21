@@ -55,7 +55,7 @@ console.log(await chat(['ollama/llama3.2'], 'Name a moon of Mars.'));
 
 ## Contribute
 
-[Browse starter issues](https://github.com/AryanPatelx/free-model-aggregator/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). Check open PRs for overlapping work. A sanitized failing example, a focused fix and a regression test are useful. Describe the behavior you verified and disclose AI assistance. Never include keys or private transcripts.
+[Follow the first contribution guide](CONTRIBUTING.md) or [browse starter issues](https://github.com/AryanPatelx/free-model-aggregator/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). Check open PRs for overlapping work. A sanitized failing example, a focused fix and a regression test are useful. Describe the behavior you verified and disclose AI assistance. Never include keys or private transcripts.
 
 ```sh
 node --test

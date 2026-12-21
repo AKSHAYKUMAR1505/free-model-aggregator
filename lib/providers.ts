@@ -379,15 +379,24 @@ function modelIn(wire: Wire, v: unknown): ProbedModel | null {
   };
 }
 
-/** The models one catalog route's answer listed, in its wire's shape. */
-function modelsIn(wire: Wire, body: unknown): ProbedModel[] {
-  if (!isRecord(body)) return [];
-  const list = wire === 'gemini' ? body.models : body.data;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((v) => {
+/** Parse the models array from a catalog response, returning an error message when malformed. */
+function parseModelsResponse(wire: Wire, body: unknown): { models: ProbedModel[]; error: string | null } {
+  const key = wire === 'gemini' ? 'models' : 'data';
+  if (!isRecord(body)) {
+    return { models: [], error: `malformed catalog: expected JSON object with "${key}" array` };
+  }
+  if ('error' in body && body.error !== undefined && body.error !== null) {
+    return { models: [], error: `malformed catalog: provider returned an error envelope` };
+  }
+  const list = body[key];
+  if (!Array.isArray(list)) {
+    return { models: [], error: `malformed catalog: expected "${key}" to be an array` };
+  }
+  const models = list.flatMap((v) => {
     const m = modelIn(wire, v);
     return m === null ? [] : [m];
   });
+  return { models, error: null };
 }
 
 /** Probe one provider's catalog route, in its own wire, tolerating every failure. */
@@ -400,7 +409,11 @@ export async function probeProvider(envUrl: string, provider: ProviderDirectoryE
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return { provider, ok: false, status: res.status, models: [], error: `GET ${url} answered HTTP ${res.status}` };
     const body: unknown = await res.json();
-    return { provider, ok: true, status: res.status, models: modelsIn(provider.wire, body), error: null };
+    const parsed = parseModelsResponse(provider.wire, body);
+    if (parsed.error !== null) {
+      return { provider, ok: false, status: res.status, models: [], error: `GET ${url}: ${parsed.error}` };
+    }
+    return { provider, ok: true, status: res.status, models: parsed.models, error: null };
   } catch (err) {
     return { provider, ok: false, status: 0, models: [], error: `GET ${url} failed: ${(err as Error).message}` };
   }

@@ -860,11 +860,25 @@ export async function* anthropicEventsFromOpenAI(upstream: ReadableStream<Uint8A
 /** An async generator of SSE strings as a byte stream, for chaining translators. */
 export function sseTextStream(events: AsyncGenerator<string>): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+  let closed = false;
+  const release = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    await events.return(undefined);
+  };
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
+      if (closed) return;
       const { value, done } = await events.next();
-      if (done) controller.close();
-      else controller.enqueue(encoder.encode(value));
+      if (done) {
+        closed = true;
+        controller.close();
+      } else if (!closed) {
+        controller.enqueue(encoder.encode(value));
+      }
+    },
+    async cancel() {
+      await release();
     },
   });
 }

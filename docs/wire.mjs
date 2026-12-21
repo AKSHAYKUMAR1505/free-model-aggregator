@@ -202,6 +202,7 @@ export function anthropicToOpenAI(body, model) {
                 name: choice.name
             }
         };
+        if (choice.disable_parallel_tool_use === true && choice.type !== 'none') out.parallel_tool_calls = false;
     }
     if (body.stream === true) {
         out.stream = true;
@@ -379,13 +380,33 @@ export function openAIToAnthropicRequest(body, model) {
         if (tools.length > 0) out.tools = tools;
     }
     const choice = body.tool_choice;
-    if (choice === 'required') out.tool_choice = {
+    const disableParallel = body.parallel_tool_calls === false;
+    if (choice === 'required') out.tool_choice = disableParallel ? {
+        type: 'any',
+        disable_parallel_tool_use: true
+    } : {
         type: 'any'
     };
-    else if (isRecord(choice) && choice.type === 'function' && typeof choice.function?.name === 'string') out.tool_choice = {
-        type: 'tool',
-        name: choice.function.name
-    };
+    else if (isRecord(choice) && choice.type === 'function' && typeof choice.function?.name === 'string') {
+        out.tool_choice = disableParallel ? {
+            type: 'tool',
+            name: choice.function.name,
+            disable_parallel_tool_use: true
+        } : {
+            type: 'tool',
+            name: choice.function.name
+        };
+    } else if (choice === 'auto' && disableParallel) {
+        out.tool_choice = {
+            type: 'auto',
+            disable_parallel_tool_use: true
+        };
+    } else if (choice === undefined && disableParallel && Array.isArray(out.tools) && out.tools.length > 0) {
+        out.tool_choice = {
+            type: 'auto',
+            disable_parallel_tool_use: true
+        };
+    }
     if (body.stream === true) out.stream = true;
     return out;
 }

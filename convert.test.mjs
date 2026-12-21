@@ -25,6 +25,29 @@ test('Gemini receives user text', () => {
   assert.equal(result.status,0,result.stderr);
   assert.equal(JSON.parse(result.stdout).contents[0].parts[0].text,user.content);
 });
+test('Gemini matches parallel results by call ID, not response order', () => {
+  const result = run('openai-to-gemini', {messages:[
+    {role:'assistant', tool_calls:[
+      {id:'call_1', type:'function', function:{name:'weather', arguments:'{}'}},
+      {id:'call_2', type:'function', function:{name:'time', arguments:'{}'}},
+    ]},
+    {role:'tool', tool_call_id:'call_2', content:'12:00'},
+    {role:'tool', tool_call_id:'call_1', content:'sunny'},
+  ]});
+  assert.equal(result.status,0,result.stderr);
+  const [, second, first] = JSON.parse(result.stdout).contents;
+  assert.deepEqual(second.parts[0].functionResponse, {name:'time', response:{result:'12:00'}});
+  assert.deepEqual(first.parts[0].functionResponse, {name:'weather', response:{result:'sunny'}});
+});
+test('Gemini retains the fallback for unknown or missing call IDs', () => {
+  const result = run('openai-to-gemini', {messages:[
+    {role:'tool', tool_call_id:'unknown', content:'one'},
+    {role:'tool', content:'two'},
+  ]});
+  assert.equal(result.status,0,result.stderr);
+  const names = JSON.parse(result.stdout).contents.map(m => m.parts[0].functionResponse.name);
+  assert.deepEqual(names,['unknown','tool']);
+});
 for (const [name,route,input] of [
   ['unknown route','bogus',chat],
   ['invalid JSON','openai-to-gemini','{"secret":'],

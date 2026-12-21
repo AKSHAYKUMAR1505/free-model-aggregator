@@ -483,6 +483,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
 export function openAIToGeminiRequest(body: Json, model: string): Json {
   const systemParts: string[] = [];
   const contents: Json[] = [];
+  const functionNames = new Map<string, string>();
   const source = Array.isArray(body.messages) ? body.messages : [];
   for (const raw of source) {
     if (!isRecord(raw)) continue;
@@ -495,7 +496,9 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
       continue;
     }
     if (role === 'tool') {
-      parts.push({ functionResponse: { name: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : 'tool', response: { result: text } } });
+      const id = raw.tool_call_id;
+      const name = typeof id === 'string' ? functionNames.get(id) ?? id : 'tool';
+      parts.push({ functionResponse: { name, response: { result: text } } });
       contents.push({ role: 'user', parts });
       continue;
     }
@@ -503,7 +506,9 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
       if (text !== '') parts.push({ text });
       for (const call of raw.tool_calls) {
         if (!isRecord(call) || !isRecord(call.function)) continue;
-        parts.push({ functionCall: { name: typeof call.function.name === 'string' ? call.function.name : '', args: argumentsOf(call.function.arguments) } });
+        const name = typeof call.function.name === 'string' ? call.function.name : '';
+        if (typeof call.id === 'string' && name) functionNames.set(call.id, name);
+        parts.push({ functionCall: { name, args: argumentsOf(call.function.arguments) } });
       }
       contents.push({ role: 'model', parts });
       continue;

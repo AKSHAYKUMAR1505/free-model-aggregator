@@ -203,3 +203,29 @@ test('anthropicEventsFromOpenAI stops at the first [DONE] sentinel', async () =>
   assert.match(out2.join(''), /first/);
   assert.doesNotMatch(out2.join(''), /later-chunk/);
 });
+
+
+for (const [route, getLimit, omittedLimit] of [
+  ['openai-to-anthropic', output => output.max_tokens, 8192],
+  ['openai-to-gemini', output => output.generationConfig?.maxOutputTokens, undefined],
+  ['anthropic-to-openai', output => output.max_tokens, undefined],
+]) {
+  test(route + ' rejects invalid max_tokens without emitting a request', () => {
+    for (const limit of [-2, 0, 1.5, '42', null, Number.MAX_SAFE_INTEGER + 1]) {
+      const result = run(route, {messages:[user], max_tokens:limit});
+      assert.equal(result.status, 1, JSON.stringify(limit));
+      assert.equal(result.stdout, '');
+      assert.match(result.stderr, /max_tokens/);
+    }
+  });
+
+  test(route + ' accepts a positive or omitted max_tokens', () => {
+    const positive = run(route, {messages:[user], max_tokens:42});
+    assert.equal(positive.status, 0, positive.stderr);
+    assert.equal(getLimit(JSON.parse(positive.stdout)), 42);
+
+    const omitted = run(route, {messages:[user]});
+    assert.equal(omitted.status, 0, omitted.stderr);
+    assert.equal(getLimit(JSON.parse(omitted.stdout)), omittedLimit);
+  });
+}

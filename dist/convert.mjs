@@ -31,6 +31,9 @@ export function convertRequest(route, model, input) {
     if (!Array.isArray(body?.messages) || !body.messages.length || !body.messages.every((m)=>roles.includes(m?.role) && (typeof m.content === 'string' || Array.isArray(m.content) || m.role === 'assistant' && m.tool_calls?.length))) {
         throw new Error('Expected a nonempty messages array with supported roles and content.');
     }
+    if (Object.hasOwn(body, 'max_tokens') && (!Number.isSafeInteger(body.max_tokens) || body.max_tokens <= 0)) {
+        throw new Error('Expected max_tokens to be a positive integer.');
+    }
     if (route.startsWith('openai-') && body.max_completion_tokens != null) {
         if (!Number.isSafeInteger(body.max_completion_tokens) || body.max_completion_tokens <= 0 || body.max_tokens != null && body.max_tokens !== body.max_completion_tokens) {
             throw new Error('Expected a positive max_completion_tokens without conflicting max_tokens.');

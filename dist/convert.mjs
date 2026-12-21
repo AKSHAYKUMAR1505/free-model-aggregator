@@ -44,7 +44,7 @@ export function convertRequest(route, model, input) {
     if (Object.hasOwn(body, 'max_tokens') && (!Number.isSafeInteger(body.max_tokens) || body.max_tokens <= 0)) {
         throw new Error('Expected max_tokens to be a positive integer.');
     }
-    if (route.startsWith('openai-') && body.messages.every((m)=>m.role === 'system')) {
+    if (route.startsWith('openai-') && body.messages.every((m)=>m.role === 'system' || m.role === 'developer')) {
         throw new Error('Expected at least one conversation turn besides system instructions.');
     }
     if (route.startsWith('openai-') && body.max_completion_tokens != null) {

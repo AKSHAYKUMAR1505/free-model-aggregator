@@ -1,0 +1,35 @@
+name: Test
+on:
+  push:
+    branches: [main, 'release-*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.13.0'
+          package-manager-cache: false
+      - name: Run offline tests
+        run: node --test
+      - name: Verify generated CLI and demo
+        run: |
+          node build.mjs
+          git diff --exit-code -- dist docs
+      - name: Install and exercise the packed CLI
+        run: |
+          archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          mkdir smoke
+          cd smoke
+          echo '{}' > package.json
+          npm install --offline --no-audit --no-fund --ignore-scripts "../$archive"
+          echo '{"messages":[{"role":"user","content":"hello"}],"seed":42}' | ./node_modules/.bin/fma openai-to-gemini demo | grep -F '"seed": 42'

@@ -22,7 +22,7 @@ test('OpenAI to Anthropic and back preserves system text and Unicode', () => {
 });
 for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
   test(route + ' requires a conversation turn after separating system instructions', () => {
-    for (const messages of [[system], [system, system]]) {
+    for (const messages of [[system], [system, system], [{...system,role:'developer'}], [system,{...system,role:'developer'}]]) {
       const rejected = run(route, {messages});
       assert.equal(rejected.status, 1);
       assert.equal(rejected.stdout, '');

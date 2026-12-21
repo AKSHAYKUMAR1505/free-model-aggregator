@@ -1,6 +1,6 @@
 {
   "name": "free-model-aggregator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline chat request conversion and explicit model fallback for Ollama and OpenRouter",
   "type": "module",
   "license": "MIT",

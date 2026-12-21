@@ -9,11 +9,13 @@ Convert chat requests between OpenAI, Anthropic and Gemini formats offline. Comp
 Use Node.js 24 or newer. No runtime dependencies or keys are needed for conversion. Install the release from GitHub with npm.
 
 ```sh
-npm install -g https://github.com/AryanPatelx/free-model-aggregator/releases/download/v0.1.0/free-model-aggregator-0.1.0.tgz
+npm install -g https://github.com/AryanPatelx/free-model-aggregator/releases/download/v0.2.0/free-model-aggregator-0.2.0.tgz
 echo '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":64}' | fma openai-to-anthropic example-model
 ```
 
 Other routes are `anthropic-to-openai` and `openai-to-gemini`. Supply a model name for each route. Gemini uses the model in its endpoint URL. Inspect the result before sending it. Unsupported fields can be omitted. Remote image URLs are rejected by the Gemini CLI. Gemini tool results use the preceding call's name by ID, falling back to the ID or `tool` when unmatched.
+
+System and developer instructions are combined in input order for Anthropic and Gemini. Both need a conversation turn as well. The converter validates positive token limits and JSON tool arguments. Gemini seed and penalty support varies by model.
 
 ## Compare models and try text chat
 
@@ -61,7 +63,7 @@ node build.mjs
 node dist/cli.mjs --help
 ```
 
-Edit source files in the root and lib. The build regenerates dist and the conversion modules in docs using Node's experimental TypeScript stripping API. Commit regenerated files with source changes. Serve docs with a local HTTP server to test the demo. Offline tests use synthetic data.
+Edit source files in the root and lib. For reproducible builds, use Node 24.13.0 as in CI. The build regenerates dist and the conversion modules in docs using Node's experimental TypeScript stripping API. Commit regenerated files with source changes. Serve docs with a local HTTP server to test the demo. Offline tests use synthetic data.
 
 ## Project history
 

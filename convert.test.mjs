@@ -270,3 +270,48 @@ for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
     }
   });
 }
+
+test('parallel_tool_calls=false and disable_parallel_tool_use round-trip across Anthropic conversions', async () => {
+  const { openAIToAnthropicRequest, anthropicToOpenAI } = await import('./lib/wire.ts');
+  const tool = { type: 'function', function: { name: 'lookup', parameters: { type: 'object', properties: {} } } };
+  const req = openAIToAnthropicRequest({
+    messages: [user],
+    tools: [tool],
+    parallel_tool_calls: false,
+    tool_choice: 'required',
+  }, 'demo');
+  assert.deepEqual(req.tool_choice, { type: 'any', disable_parallel_tool_use: true });
+
+  const named = openAIToAnthropicRequest({
+    messages: [user],
+    tools: [tool],
+    parallel_tool_calls: false,
+    tool_choice: { type: 'function', function: { name: 'lookup' } },
+  }, 'demo');
+  assert.deepEqual(named.tool_choice, { type: 'tool', name: 'lookup', disable_parallel_tool_use: true });
+
+  const implicit = openAIToAnthropicRequest({
+    messages: [user],
+    tools: [tool],
+    parallel_tool_calls: false,
+  }, 'demo');
+  assert.deepEqual(implicit.tool_choice, { type: 'auto', disable_parallel_tool_use: true });
+
+  // Absent setting leaves tool_choice unchanged
+  const unset = openAIToAnthropicRequest({ messages: [user], tools: [tool] }, 'demo');
+  assert.equal(unset.tool_choice, undefined);
+
+  // Reverse conversion
+  const rev = anthropicToOpenAI({
+    messages: [user],
+    tool_choice: { type: 'any', disable_parallel_tool_use: true },
+  }, 'demo');
+  assert.equal(rev.tool_choice, 'required');
+  assert.equal(rev.parallel_tool_calls, false);
+
+  const revUnset = anthropicToOpenAI({
+    messages: [user],
+    tool_choice: { type: 'any' },
+  }, 'demo');
+  assert.equal(revUnset.parallel_tool_calls, undefined);
+});

@@ -22,8 +22,8 @@
 //   anthropic  GET <base>/v1/models          x-api-key: <key>, anthropic-version: 2023-06-01
 //   gemini     GET <base>/v1beta/models      x-goog-api-key: <key>
 //
-// A probe that fails (a refused connection, a non-2xx, a body that is not JSON) leaves its provider out of
-// the catalog and gets no traffic; the trial goes on. Everything here is deterministic: no clock, no
+// A failed probe (a refused connection, a non-2xx, or an invalid catalog body) leaves its provider out
+// of the catalog and gets no traffic; the trial goes on. Everything here is deterministic: no clock, no
 // randomness, so `node main.ts --list` and the register body build the same document (main.ts prints or
 // posts this one object).
 
@@ -379,11 +379,8 @@ function modelIn(wire: Wire, v: unknown): ProbedModel | null {
   };
 }
 
-/** The models one catalog route's answer listed, in its wire's shape. */
-function modelsIn(wire: Wire, body: unknown): ProbedModel[] {
-  if (!isRecord(body)) return [];
-  const list = wire === 'gemini' ? body.models : body.data;
-  if (!Array.isArray(list)) return [];
+/** The models listed in a validated catalog collection, in its wire's shape. */
+function modelsIn(wire: Wire, list: readonly unknown[]): ProbedModel[] {
   return list.flatMap((v) => {
     const m = modelIn(wire, v);
     return m === null ? [] : [m];
@@ -400,7 +397,15 @@ export async function probeProvider(envUrl: string, provider: ProviderDirectoryE
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return { provider, ok: false, status: res.status, models: [], error: `GET ${url} answered HTTP ${res.status}` };
     const body: unknown = await res.json();
-    return { provider, ok: true, status: res.status, models: modelsIn(provider.wire, body), error: null };
+    const invalidCatalog = (reason: string): Probe => ({
+      provider, ok: false, status: res.status, models: [], error: 'GET ' + url + ' ' + reason,
+    });
+    if (!isRecord(body)) return invalidCatalog('expected a JSON object');
+    if (body.error !== null && body.error !== undefined) return invalidCatalog('returned an error envelope');
+    const key = provider.wire === 'gemini' ? 'models' : 'data';
+    const list = body[key];
+    if (!Array.isArray(list)) return invalidCatalog('expected a "' + key + '" array');
+    return { provider, ok: true, status: res.status, models: modelsIn(provider.wire, list), error: null };
   } catch (err) {
     return { provider, ok: false, status: 0, models: [], error: `GET ${url} failed: ${(err as Error).message}` };
   }

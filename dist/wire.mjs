@@ -714,20 +714,28 @@ export function geminiToOpenAIResponse(body, model) {
     const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
     let text = '';
     const calls = [];
+    const usedIds = new Set();
     let callIndex = 0;
     for (const part of parts){
         if (!isRecord(part)) continue;
         if (typeof part.text === 'string') text += part.text;
         if (isRecord(part.functionCall)) {
+            const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
+            let id = supplied;
+            if (id === null || usedIds.has(id)) {
+                while(usedIds.has(`call_${callIndex}`))callIndex += 1;
+                id = `call_${callIndex}`;
+                callIndex += 1;
+            }
+            usedIds.add(id);
             calls.push({
-                id: `call_${callIndex}`,
+                id,
                 type: 'function',
                 function: {
                     name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',
                     arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {})
                 }
             });
-            callIndex += 1;
         }
     }
     if (calls.length > 0) text = text === '' ? '' : text;
@@ -765,6 +773,8 @@ export async function* geminiSSEToOpenAI(upstream, model) {
     let buffer = '';
     let started = false;
     let callIndex = 0;
+    let fallbackIndex = 0;
+    const usedIds = new Set();
     let finish = null;
     let sawUsage = false;
     const usage = {
@@ -827,11 +837,19 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                         }, null, null));
                     }
                     if (isRecord(part.functionCall)) {
+                        const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
+                        let id = supplied;
+                        if (id === null || usedIds.has(id)) {
+                            while(usedIds.has(`call_${fallbackIndex}`))fallbackIndex += 1;
+                            id = `call_${fallbackIndex}`;
+                            fallbackIndex += 1;
+                        }
+                        usedIds.add(id);
                         out += first() + sseEvent(null, openAIChunk(model, {
                             tool_calls: [
                                 {
                                     index: callIndex,
-                                    id: `call_${callIndex}`,
+                                    id,
                                     type: 'function',
                                     function: {
                                         name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',

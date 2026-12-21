@@ -111,3 +111,24 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
+
+test('developer role maps to system instructions in order across CLI and both adapters', () => {
+  const input = {
+    messages: [
+      { role: 'system', content: 'System rule' },
+      { role: 'developer', content: 'Be brief' },
+      { role: 'user', content: 'Hello' },
+    ],
+  };
+  const anthropic = run('openai-to-anthropic', input);
+  assert.equal(anthropic.status, 0, anthropic.stderr);
+  const aBody = JSON.parse(anthropic.stdout);
+  assert.equal(aBody.system, 'System rule\nBe brief');
+  assert.deepEqual(aBody.messages, [{ role: 'user', content: 'Hello' }]);
+
+  const gemini = run('openai-to-gemini', input);
+  assert.equal(gemini.status, 0, gemini.stderr);
+  const gBody = JSON.parse(gemini.stdout);
+  assert.deepEqual(gBody.systemInstruction.parts, [{ text: 'System rule' }, { text: 'Be brief' }]);
+  assert.deepEqual(gBody.contents, [{ role: 'user', parts: [{ text: 'Hello' }] }]);
+});

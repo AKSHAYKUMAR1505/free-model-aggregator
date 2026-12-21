@@ -349,17 +349,17 @@ export function meetsRequirements(requires: Requirement, caps: Capabilities): bo
   return true;
 }
 
-/** A price field of a listing: 0 when every price is zero, null when the listing says nothing about price. */
+/** True only for explicitly zero prices, false for a known nonzero price, null for unknown pricing. */
 function zeroPriced(v: Json): boolean | null {
   const pricing = isRecord(v.pricing) ? v.pricing : null;
   if (pricing === null) return null;
-  const values = Object.values(pricing).flatMap((x) => {
-    if (typeof x === 'number') return [x];
-    if (typeof x === 'string' && x.trim() !== '') return [Number(x)];
-    return [];
+  const values = Object.values(pricing).map((x) => {
+    const price = typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN;
+    return Number.isFinite(price) ? price : null;
   });
-  if (values.length === 0) return null;
-  return values.every((n) => Number.isFinite(n) && n === 0);
+  if (values.some((price) => price !== null && price !== 0)) return false;
+  if (values.length === 0 || values.some((price) => price === null)) return null;
+  return true;
 }
 
 /** One model as a listing wrote it, in whichever wire's spelling. */

@@ -192,6 +192,48 @@ test('developer role maps to system instructions in order across CLI and both ad
 });
 
 
+test('SSE readers deliver each event across split line endings and UTF-8', async t => {
+  const { anthropicSSEToOpenAI, geminiSSEToOpenAI, anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
+  const encode = text => new TextEncoder().encode(text);
+  for (const [read, payload] of [
+    [anthropicSSEToOpenAI, text => ({type:'content_block_delta', index:0, delta:{type:'text_delta', text}})],
+    [geminiSSEToOpenAI, text => ({candidates:[{content:{parts:[{text}]}}]})],
+    [anthropicEventsFromOpenAI, content => ({choices:[{delta:{content}}]})],
+  ]) {
+    await t.test(read.name, async () => {
+      const frame = text => 'data: ' + JSON.stringify(payload(text));
+      const first = frame('ação');
+      const second = frame('next');
+      async function translate(chunks, nextFrame) {
+        let output = '';
+        const stream = new ReadableStream({
+          pull(controller) {
+            if (nextFrame && chunks[0] === nextFrame) assert.match(output, /ação/);
+            if (chunks.length) controller.enqueue(chunks.shift());
+            else {
+              // EOF can hide a reader that held both events until the connection closed.
+              assert.match(output, /ação.*next/s);
+              controller.close();
+            }
+          },
+        }, {highWaterMark: 0});
+        for await (const event of read(stream, 'demo')) output += event;
+        return output;
+      }
+
+      const lf = first + '\n\n' + second + '\n\n';
+      const expected = await translate([encode(lf)]);
+      const crlf = encode(lf.replaceAll('\n', '\r\n'));
+      assert.equal(await translate([crlf]), expected);
+      assert.equal(await translate(Array.from(crlf, byte => Uint8Array.of(byte))), expected);
+      const next = encode(second + '\r\r');
+      const split = [encode(first + '\r'), new Uint8Array(), encode('\n\r'), encode('\n'), next];
+      assert.equal(await translate(split, next), expected);
+    });
+  }
+});
+
+
 test('anthropicEventsFromOpenAI stops at the first [DONE] sentinel', async () => {
   const { anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
   const frame = (s) => 'data: ' + s + '\n\n';

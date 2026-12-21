@@ -24,6 +24,7 @@ export function convertRequest(route, model, input) {
         'assistant'
     ] : [
         'system',
+        'developer',
         'user',
         'assistant',
         'tool'

@@ -259,7 +259,7 @@ export function openAIToAnthropicRequest(body, model) {
     const source = Array.isArray(body.messages) ? body.messages : [];
     for (const raw of source){
         if (!isRecord(raw)) continue;
-        const role = raw.role === 'assistant' ? 'assistant' : raw.role === 'tool' ? 'tool' : raw.role === 'system' ? 'system' : 'user';
+        const role = raw.role === 'assistant' ? 'assistant' : raw.role === 'tool' ? 'tool' : raw.role === 'system' || raw.role === 'developer' ? 'system' : 'user';
         const content = raw.content;
         const text = typeof content === 'string' ? content : textOf(content);
         if (role === 'system') {
@@ -580,7 +580,7 @@ export function openAIToGeminiRequest(body, model) {
     const source = Array.isArray(body.messages) ? body.messages : [];
     for (const raw of source){
         if (!isRecord(raw)) continue;
-        const role = raw.role === 'assistant' ? 'model' : raw.role === 'tool' ? 'tool' : raw.role === 'system' ? 'system' : 'user';
+        const role = raw.role === 'assistant' ? 'model' : raw.role === 'tool' ? 'tool' : raw.role === 'system' || raw.role === 'developer' ? 'system' : 'user';
         const parts = [];
         const content = raw.content;
         const text = typeof content === 'string' ? content : textOf(content);

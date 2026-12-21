@@ -9,7 +9,7 @@ export function convertRequest(route, model, input) {
   const convert = routes.get(route);
   if (!convert || !model?.trim()) throw new Error('Choose a route and target model.');
   const body = {...input};
-  const roles = route.startsWith('anthropic') ? ['user','assistant'] : ['system','user','assistant','tool'];
+  const roles = route.startsWith('anthropic') ? ['user','assistant'] : ['system','developer','user','assistant','tool'];
   if (!Array.isArray(body?.messages) || !body.messages.length ||
       !body.messages.every(m => roles.includes(m?.role) &&
         (typeof m.content === 'string' || Array.isArray(m.content) ||

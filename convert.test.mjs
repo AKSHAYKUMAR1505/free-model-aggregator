@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { geminiSSEToOpenAI, geminiToOpenAIResponse } from './lib/wire.ts';
 
 function run(route, input) {
   return spawnSync(process.execPath, ['convert.ts', route, 'target'], {
@@ -41,6 +42,34 @@ test('Gemini receives user text', () => {
   const result = run('openai-to-gemini',chat);
   assert.equal(result.status,0,result.stderr);
   assert.equal(JSON.parse(result.stdout).contents[0].parts[0].text,user.content);
+});
+test('Gemini prompt blocks without candidates are content filters', () => {
+  const blocked = {promptFeedback: {blockReason: 'SAFETY'}};
+  const choice = geminiToOpenAIResponse(blocked, 'demo').choices[0];
+  assert.equal(choice.finish_reason, 'content_filter');
+  assert.equal(choice.message.content, '');
+});
+test('Gemini empty answers and feedback without a block still finish normally', () => {
+  for (const body of [
+    {candidates: [{content: {parts: [{text: ''}]}, finishReason: 'STOP'}]},
+    {promptFeedback: {safetyRatings: []}},
+    {promptFeedback: {blockReason: 'BLOCK_REASON_UNSPECIFIED'}},
+  ]) {
+    assert.equal(geminiToOpenAIResponse(body, 'demo').choices[0].finish_reason, 'stop');
+  }
+});
+test('a streamed Gemini prompt block survives a trailing usage frame', async () => {
+  const frames = [
+    {candidates: [], promptFeedback: {blockReason: 'OTHER'}},
+    {usageMetadata: {promptTokenCount: 4}},
+  ];
+  const stream = new Response(frames.map(body => `data: ${JSON.stringify(body)}\n\n`).join('')).body;
+  const output = await Array.fromAsync(geminiSSEToOpenAI(stream, 'demo'));
+  const events = output.join('').trim().split('\n\n');
+  assert.equal(events.pop(), 'data: [DONE]');
+  const chunk = JSON.parse(events.at(-1).slice('data: '.length));
+  assert.equal(chunk.choices[0].finish_reason, 'content_filter');
+  assert.equal(chunk.usage.prompt_tokens, 4);
 });
 test('Gemini matches parallel results by call ID, not response order', () => {
   const result = run('openai-to-gemini', {messages:[

@@ -49,3 +49,21 @@ test('conflicting limits fail without emitting a request', () => {
   assert.equal(result.status,1);
   assert.equal(result.stdout,'');
 });
+
+test('single stop string and stop array survive both OpenAI conversions', () => {
+  const singleAnthropic = run('openai-to-anthropic', {...chat, stop: 'END'});
+  assert.equal(singleAnthropic.status, 0, singleAnthropic.stderr);
+  assert.deepEqual(JSON.parse(singleAnthropic.stdout).stop_sequences, ['END']);
+
+  const singleGemini = run('openai-to-gemini', {...chat, stop: 'END'});
+  assert.equal(singleGemini.status, 0, singleGemini.stderr);
+  assert.deepEqual(JSON.parse(singleGemini.stdout).generationConfig.stopSequences, ['END']);
+
+  const arrAnthropic = run('openai-to-anthropic', {...chat, stop: ['END', 'DONE']});
+  assert.equal(arrAnthropic.status, 0, arrAnthropic.stderr);
+  assert.deepEqual(JSON.parse(arrAnthropic.stdout).stop_sequences, ['END', 'DONE']);
+
+  const arrGemini = run('openai-to-gemini', {...chat, stop: ['END', 'DONE']});
+  assert.equal(arrGemini.status, 0, arrGemini.stderr);
+  assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
+});

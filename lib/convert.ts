@@ -16,6 +16,9 @@ export function convertRequest(route, model, input) {
          (m.role === 'assistant' && m.tool_calls?.length)))) {
     throw new Error('Expected a nonempty messages array with supported roles and content.');
   }
+  if (route.startsWith('openai-') && body.messages.every(m => m.role === 'system')) {
+    throw new Error('Expected at least one conversation turn besides system instructions.');
+  }
   if (route.startsWith('openai-') && body.max_completion_tokens != null) {
     if (!Number.isSafeInteger(body.max_completion_tokens) || body.max_completion_tokens <= 0 ||
         (body.max_tokens != null && body.max_tokens !== body.max_completion_tokens)) {

@@ -191,6 +191,7 @@ export function anthropicToOpenAI(body: Json, model: string): Json {
   const choice = body.tool_choice;
   if (isRecord(choice)) {
     if (choice.type === 'auto') out.tool_choice = 'auto';
+    else if (choice.type === 'none') out.tool_choice = 'none';
     else if (choice.type === 'any') out.tool_choice = 'required';
     else if (choice.type === 'tool' && typeof choice.name === 'string') out.tool_choice = { type: 'function', function: { name: choice.name } };
   }
@@ -333,6 +334,7 @@ export function openAIToAnthropicRequest(body: Json, model: string): Json {
   }
   const choice = body.tool_choice;
   if (choice === 'required') out.tool_choice = { type: 'any' };
+  else if (choice === 'none') out.tool_choice = { type: 'none' };
   else if (isRecord(choice) && choice.type === 'function' && typeof choice.function?.name === 'string') out.tool_choice = { type: 'tool', name: choice.function.name };
   if (body.stream === true) out.stream = true;
   return out;

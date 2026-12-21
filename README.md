@@ -24,6 +24,10 @@ node --test convert.test.mjs
 
 Choose `openai-to-anthropic`, `anthropic-to-openai` or `openai-to-gemini` and supply the destination model name. Input is one JSON request on standard input. Output is a translated JSON body. Inspect results before use, especially for tools and multimodal messages. Unsupported fields may be omitted.
 
+When converting to Gemini, each tool result uses the function name from the preceding
+call with the same ID, even if parallel results arrive out of order. If no matching
+call is present, the converter keeps the ID as the name, or uses `tool` if the ID is missing.
+
 ## Contribute
 
 [Browse beginner-friendly issues](https://github.com/AryanPatelx/free-model-aggregator/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). Fork the repository, create a branch and run `node --test convert.test.mjs` from the repository root. The tests use synthetic requests and require no network access.

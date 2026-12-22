@@ -12,7 +12,7 @@ For example, select OpenAI → Gemini and load this request using synthetic data
 {"messages":[{"role":"user","content":"Name a moon"}],"n":3,"temperature":0.4}
 ```
 
-Look at the output generation settings. Does the requested answer count survive alongside temperature? See [issue #9](https://github.com/AryanPatelx/free-model-aggregator/issues/9) for the expected mapping and current status.
+Check that `generationConfig.candidateCount` is 3 and `generationConfig.temperature` is 0.4. This is a working example from [merged PR #54](https://github.com/AryanPatelx/free-model-aggregator/pull/54). For your own fix, copy a failing example from an open issue and turn it into a regression test. Use synthetic data and remove keys, headers and private messages before sharing examples.
 
 ## Work locally
 

@@ -741,6 +741,10 @@ export function openAIToGeminiRequest(body, model) {
     }
     return out;
 }
+function geminiPromptBlocked(feedback) {
+    const reason = isRecord(feedback) ? feedback.blockReason : undefined;
+    return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
+}
 function geminiFinishReasonOf(reason) {
     if (reason === 'MAX_TOKENS') return 'length';
     if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
@@ -787,6 +791,7 @@ export function geminiToOpenAIResponse(body, model) {
         } : {}
     };
     if (calls.length > 0 && text === '') message.content = null;
+    const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback) ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason);
     return {
         id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
         object: 'chat.completion',
@@ -796,7 +801,7 @@ export function geminiToOpenAIResponse(body, model) {
             {
                 index: 0,
                 message,
-                finish_reason: geminiFinishReasonOf(candidate.finishReason)
+                finish_reason: finish
             }
         ],
         usage: {
@@ -865,7 +870,8 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                 const candidate = isRecord(candidates[0]) ? candidates[0] : {};
                 const geminiContent = isRecord(candidate.content) ? candidate.content : {};
                 const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-                if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
+                if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) finish = 'content_filter';
+                else if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
                 for (const part of parts){
                     if (!isRecord(part)) continue;
                     if (typeof part.text === 'string' && part.text !== '') {

@@ -591,6 +591,12 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
   return out;
 }
 
+// A blocked prompt has no candidate to carry a finishReason.
+function geminiPromptBlocked(feedback: unknown): boolean {
+  const reason = isRecord(feedback) ? feedback.blockReason : undefined;
+  return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
+}
+
 function geminiFinishReasonOf(reason: unknown): string {
   if (reason === 'MAX_TOKENS') return 'length';
   if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
@@ -633,12 +639,15 @@ export function geminiToOpenAIResponse(body: Json, model: string): Json {
   const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
   const message: Json = { role: 'assistant', content: text, ...(calls.length > 0 ? { tool_calls: calls } : {}) };
   if (calls.length > 0 && text === '') message.content = null;
+  const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)
+    ? 'content_filter'
+    : geminiFinishReasonOf(candidate.finishReason);
   return {
     id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
     object: 'chat.completion',
     created: 1767225600,
     model,
-    choices: [{ index: 0, message, finish_reason: geminiFinishReasonOf(candidate.finishReason) }],
+    choices: [{ index: 0, message, finish_reason: finish }],
     usage: {
       prompt_tokens: numberOrZero(usage.promptTokenCount),
       completion_tokens: numberOrZero(usage.candidatesTokenCount),
@@ -704,7 +713,8 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
         const candidate = isRecord(candidates[0]) ? candidates[0] : {};
         const geminiContent = isRecord(candidate.content) ? candidate.content : {};
         const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-        if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
+        if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) finish = 'content_filter';
+        else if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
         for (const part of parts) {
           if (!isRecord(part)) continue;
           if (typeof part.text === 'string' && part.text !== '') {

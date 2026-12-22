@@ -54,10 +54,29 @@ export function convertRequest(route, model, input) {
         body.max_tokens = body.max_completion_tokens;
     }
     if (route.startsWith('openai-')) {
+        const knownCallIds = new Set();
+        const seenResultIds = new Set();
         for (const message of body.messages){
-            if (message.role !== 'assistant' || message.tool_calls == null) continue;
-            if (!Array.isArray(message.tool_calls) || !message.tool_calls.every((call)=>validArguments(call?.function?.arguments))) {
-                throw new Error('Expected tool call arguments to be a JSON object.');
+            if (message.role === 'assistant' && message.tool_calls != null) {
+                if (!Array.isArray(message.tool_calls) || !message.tool_calls.every((call)=>validArguments(call?.function?.arguments))) {
+                    throw new Error('Expected tool call arguments to be a JSON object.');
+                }
+                for (const call of message.tool_calls){
+                    if (typeof call?.id === 'string' && call.id.trim() !== '') knownCallIds.add(call.id);
+                }
+            }
+            if (route === 'openai-to-anthropic' && message.role === 'tool') {
+                const id = message.tool_call_id;
+                if (typeof id !== 'string' || id.trim() === '') {
+                    throw new Error('Expected each tool result message to include a non-empty tool_call_id.');
+                }
+                if (!knownCallIds.has(id)) {
+                    throw new Error('Tool result tool_call_id does not match a prior assistant tool call.');
+                }
+                if (seenResultIds.has(id)) {
+                    throw new Error('Duplicate tool result for the same tool_call_id.');
+                }
+                seenResultIds.add(id);
             }
         }
     }

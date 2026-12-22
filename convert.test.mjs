@@ -484,3 +484,54 @@ test('parallel_tool_calls=false and disable_parallel_tool_use round-trip across 
   }, 'demo');
   assert.equal(revUnset.parallel_tool_calls, undefined);
 });
+
+test('openai-to-anthropic rejects missing, unknown, and duplicate tool_call_id without leaking content', () => {
+  const secret = 'private-tool-result-42';
+  const calls = [
+    { id: 'c1', type: 'function', function: { name: 'a', arguments: '{}' } },
+    { id: 'c2', type: 'function', function: { name: 'b', arguments: '{}' } },
+  ];
+  // Missing tool_call_id
+  const missing = run('openai-to-anthropic', { messages: [{ role: 'tool', content: secret }] });
+  assert.equal(missing.status, 1);
+  assert.equal(missing.stdout, '');
+  assert.match(missing.stderr, /tool_call_id/);
+  assert.doesNotMatch(missing.stderr, /private-tool-result-42/);
+
+  // Unknown tool_call_id
+  const unknown = run('openai-to-anthropic', {
+    messages: [{ role: 'assistant', tool_calls: calls }, { role: 'tool', tool_call_id: 'nope', content: secret }],
+  });
+  assert.equal(unknown.status, 1);
+  assert.equal(unknown.stdout, '');
+  assert.match(unknown.stderr, /does not match/i);
+  assert.doesNotMatch(unknown.stderr, /private-tool-result-42/);
+
+  // Duplicate tool_call_id
+  const dup = run('openai-to-anthropic', {
+    messages: [
+      { role: 'assistant', tool_calls: calls },
+      { role: 'tool', tool_call_id: 'c1', content: secret },
+      { role: 'tool', tool_call_id: 'c1', content: secret },
+    ],
+  });
+  assert.equal(dup.status, 1);
+  assert.equal(dup.stdout, '');
+  assert.match(dup.stderr, /duplicate/i);
+  assert.doesNotMatch(dup.stderr, /private-tool-result-42/);
+
+  // Valid parallel results in reverse order succeed
+  const ok = run('openai-to-anthropic', {
+    messages: [
+      { role: 'assistant', tool_calls: calls },
+      { role: 'tool', tool_call_id: 'c2', content: 'two' },
+      { role: 'tool', tool_call_id: 'c1', content: 'one' },
+    ],
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  const out = JSON.parse(ok.stdout);
+  assert.deepEqual(
+    out.messages.slice(1).map(m => m.content[0].tool_use_id),
+    ['c2', 'c1'],
+  );
+});

@@ -1069,11 +1069,25 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
 }
 export function sseTextStream(events) {
     const encoder = new TextEncoder();
+    let closed = false;
+    const release = async ()=>{
+        if (closed) return;
+        closed = true;
+        await events.return(undefined);
+    };
     return new ReadableStream({
         async pull (controller) {
+            if (closed) return;
             const { value, done } = await events.next();
-            if (done) controller.close();
-            else controller.enqueue(encoder.encode(value));
+            if (done) {
+                closed = true;
+                controller.close();
+            } else if (!closed) {
+                controller.enqueue(encoder.encode(value));
+            }
+        },
+        async cancel () {
+            await release();
         }
     });
 }

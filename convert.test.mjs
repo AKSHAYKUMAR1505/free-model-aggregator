@@ -330,3 +330,36 @@ for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
     }
   });
 }
+
+test('sseTextStream releases upstream generator on cancel and normal completion', async () => {
+  const { sseTextStream } = await import('./lib/wire.ts');
+  let cleanups = 0;
+  async function* infinite() {
+    try {
+      while (true) yield 'event';
+    } finally {
+      cleanups += 1;
+    }
+  }
+  const reader = sseTextStream(infinite()).getReader();
+  const first = await reader.read();
+  assert.equal(first.done, false);
+  await reader.cancel();
+  await reader.cancel();
+  assert.equal(cleanups, 1);
+
+  // Normal completion also closes cleanly without double cleanup
+  let finiteCleanups = 0;
+  async function* finite() {
+    try {
+      yield 'one';
+    } finally {
+      finiteCleanups += 1;
+    }
+  }
+  const r2 = sseTextStream(finite()).getReader();
+  assert.equal((await r2.read()).done, false);
+  assert.equal((await r2.read()).done, true);
+  await r2.cancel();
+  assert.equal(finiteCleanups, 1);
+});

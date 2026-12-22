@@ -598,7 +598,9 @@ function geminiPromptBlocked(feedback: unknown): boolean {
   return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
 }
 
-function geminiFinishReasonOf(reason: unknown): string {
+// Gemini reports STOP for a function call as well; OpenAI clients expect tool_calls there.
+function geminiFinishReasonOf(reason: unknown, hasCalls: boolean): string {
+  if (hasCalls && reason === 'STOP') return 'tool_calls';
   if (reason === 'MAX_TOKENS') return 'length';
   if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
   return 'stop';
@@ -642,7 +644,7 @@ export function geminiToOpenAIResponse(body: Json, model: string): Json {
   if (calls.length > 0 && text === '') message.content = null;
   const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)
     ? 'content_filter'
-    : geminiFinishReasonOf(candidate.finishReason);
+    : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
   return {
     id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
     object: 'chat.completion',
@@ -669,7 +671,10 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
   let callIndex = 0;
   let fallbackIndex = 0;
   const usedIds = new Set<string>();
-  let finish: string | null = null;
+  let blocked = false;
+  let finishReason: unknown;
+  let finishIndex = 0;
+  const callers = new Set<number>();
   let sawUsage = false;
   const usage: Json = { prompt_tokens: 0, completion_tokens: 0 };
   const first = (): string => {
@@ -678,7 +683,8 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
     return sseEvent(null, openAIChunk(model, { role: 'assistant', content: '' }, null, null));
   };
   const finishText = (): string => {
-    return sseEvent(null, openAIChunk(model, {}, finish ?? 'stop', sawUsage ? usage : null)) + 'data: [DONE]\n\n';
+    const finish = blocked ? 'content_filter' : geminiFinishReasonOf(finishReason, callers.has(finishIndex));
+    return sseEvent(null, openAIChunk(model, {}, finish, sawUsage ? usage : null)) + 'data: [DONE]\n\n';
   };
   try {
     for (;;) {
@@ -712,10 +718,15 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
         let out = '';
         const candidates = Array.isArray(body.candidates) ? body.candidates : [];
         const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+        const candidateIndex = numberOrZero(candidate.index);
         const geminiContent = isRecord(candidate.content) ? candidate.content : {};
         const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-        if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) finish = 'content_filter';
-        else if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
+        if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) blocked = true;
+        else if (candidate.finishReason !== undefined) {
+          blocked = false;
+          finishReason = candidate.finishReason;
+          finishIndex = candidateIndex;
+        }
         for (const part of parts) {
           if (!isRecord(part)) continue;
           if (typeof part.text === 'string' && part.text !== '') {
@@ -732,6 +743,7 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
             usedIds.add(id);
             out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: callIndex, id, type: 'function', function: { name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '', arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}) } }] }, null, null));
             callIndex += 1;
+            callers.add(candidateIndex);
           }
         }
         if (isRecord(body.usageMetadata)) {

@@ -89,6 +89,52 @@ test('a streamed Gemini prompt block survives a trailing usage frame', async () 
   assert.equal(chunk.choices[0].finish_reason, 'content_filter');
   assert.equal(chunk.usage.prompt_tokens, 4);
 });
+// [finishReason, parts, expected finish_reason]
+const geminiText = { text: 'Hi' };
+const geminiCall = { functionCall: { name: 'lookup', args: {} } };
+const geminiFinishes = [
+  ['STOP', [geminiCall], 'tool_calls'],
+  ['STOP', [geminiText, geminiCall], 'tool_calls'],
+  ['STOP', [geminiText], 'stop'],
+  ['MAX_TOKENS', [geminiCall], 'length'],
+  ['SAFETY', [geminiCall], 'content_filter'],
+  ['RECITATION', [geminiCall], 'content_filter'],
+  ['BLOCKLIST', [geminiCall], 'content_filter'],
+  ['PROHIBITED_CONTENT', [geminiCall], 'content_filter'],
+  ['OTHER', [geminiCall], 'stop'],
+  [undefined, [geminiCall], 'stop'],
+];
+
+test('only an ordinary Gemini stop with function calls finishes as tool_calls', () => {
+  for (const [finishReason, parts, expected] of geminiFinishes) {
+    const choice = geminiToOpenAIResponse({ candidates: [{ finishReason, content: { parts } }] }, 'demo').choices[0];
+    assert.equal(choice.finish_reason, expected, `${finishReason} with ${JSON.stringify(parts)}`);
+  }
+});
+
+test('only an ordinary streamed Gemini stop with function calls finishes as tool_calls', async () => {
+  const finishOf = async frames => {
+    const body = frames.map(frame => `data: ${JSON.stringify(frame)}\n\n`).join('');
+    const output = (await Array.fromAsync(geminiSSEToOpenAI(new Response(body).body, 'demo'))).join('').trim().split('\n\n');
+    assert.equal(output.at(-1), 'data: [DONE]');
+    return JSON.parse(output.at(-2).slice(6)).choices[0].finish_reason;
+  };
+  for (const [finishReason, parts, expected] of geminiFinishes) {
+    const content = { candidates: [{ content: { parts } }] };
+    const label = `${finishReason} with ${JSON.stringify(parts)}`;
+    assert.equal(await finishOf([{ candidates: [{ finishReason, content: { parts } }] }]), expected, `one frame, ${label}`);
+    assert.equal(await finishOf([content, { candidates: [{ finishReason }] }]), expected, `reason after the parts, ${label}`);
+    assert.equal(await finishOf([{ candidates: [{ finishReason }] }, content]), expected, `reason before the parts, ${label}`);
+  }
+  // A second candidate that ends normally says nothing about the first one's call.
+  for (const cutShort of [undefined, 'MAX_TOKENS', 'SAFETY']) {
+    assert.equal(await finishOf([
+      { candidates: [{ index: 0, finishReason: cutShort, content: { parts: [geminiCall] } }] },
+      { candidates: [{ index: 1, finishReason: 'STOP', content: { parts: [geminiText] } }] },
+    ]), 'stop', `${cutShort} for the call, STOP for another candidate`);
+  }
+});
+
 test('Gemini matches parallel results by call ID, not response order', () => {
   const result = run('openai-to-gemini', {messages:[
     {role:'assistant', tool_calls:[

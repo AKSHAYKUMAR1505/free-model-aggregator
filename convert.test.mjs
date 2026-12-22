@@ -396,3 +396,46 @@ test('geminiToOpenAIResponse and geminiSSEToOpenAI preserve supplied functionCal
     .map(tc => tc.id);
   assert.deepEqual(sseIds, ['provider_42', 'call_0', 'call_1', 'call_2']);
 });
+
+test('anthropicEventsFromOpenAI retains late, early, and absent prompt usage', async () => {
+  const { anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
+  const frame = s => 'data: ' + s + '\n\n';
+  const collect = async body => {
+    const out = [];
+    for await (const chunk of anthropicEventsFromOpenAI(new Response(body).body, 'demo')) out.push(chunk);
+    return out
+      .join('')
+      .split('\n\n')
+      .filter(Boolean)
+      .map(block => {
+        const lines = block.split('\n');
+        const event = lines.find(l => l.startsWith('event: '))?.slice(7);
+        const data = JSON.parse(lines.find(l => l.startsWith('data: ')).slice(6));
+        return { event, data };
+      });
+  };
+
+  // Late usage chunk after text
+  const late = await collect(
+    frame(JSON.stringify({ choices: [{ delta: { content: 'hi' } }] })) +
+    frame(JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 3 } })) +
+    frame('[DONE]'),
+  );
+  assert.deepEqual(late.find(e => e.event === 'message_delta').data.usage, { input_tokens: 12, output_tokens: 3 });
+
+  // Early usage before first content chunk
+  const early = await collect(
+    frame(JSON.stringify({ choices: [], usage: { prompt_tokens: 7, completion_tokens: 0 } })) +
+    frame(JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })) +
+    frame('[DONE]'),
+  );
+  assert.equal(early.find(e => e.event === 'message_start').data.message.usage.input_tokens, 7);
+  assert.deepEqual(early.find(e => e.event === 'message_delta').data.usage, { input_tokens: 7, output_tokens: 0 });
+
+  // Absent usage defaults to zeroes
+  const absent = await collect(
+    frame(JSON.stringify({ choices: [{ delta: { content: 'x' } }] })) +
+    frame('[DONE]'),
+  );
+  assert.deepEqual(absent.find(e => e.event === 'message_delta').data.usage, { input_tokens: 0, output_tokens: 0 });
+});

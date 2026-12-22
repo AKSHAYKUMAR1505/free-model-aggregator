@@ -958,6 +958,7 @@ export async function* anthropicEventsFromOpenAI(upstream, model) {
                     stop_sequence: null
                 },
                 usage: {
+                    input_tokens: inputTokens,
                     output_tokens: outputTokens
                 }
             }),

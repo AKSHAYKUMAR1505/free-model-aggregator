@@ -595,20 +595,28 @@ export function geminiToOpenAIResponse(body: Json, model: string): Json {
   const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
   let text = '';
   const calls: Json[] = [];
+  const usedIds = new Set<string>();
   let callIndex = 0;
   for (const part of parts) {
     if (!isRecord(part)) continue;
     if (typeof part.text === 'string') text += part.text;
     if (isRecord(part.functionCall)) {
+      const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
+      let id = supplied;
+      if (id === null || usedIds.has(id)) {
+        while (usedIds.has(`call_${callIndex}`)) callIndex += 1;
+        id = `call_${callIndex}`;
+        callIndex += 1;
+      }
+      usedIds.add(id);
       calls.push({
-        id: `call_${callIndex}`,
+        id,
         type: 'function',
         function: {
           name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',
           arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}),
         },
       });
-      callIndex += 1;
     }
   }
   if (calls.length > 0) text = text === '' ? '' : text;
@@ -639,6 +647,8 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
   let buffer = '';
   let started = false;
   let callIndex = 0;
+  let fallbackIndex = 0;
+  const usedIds = new Set<string>();
   let finish: string | null = null;
   let sawUsage = false;
   const usage: Json = { prompt_tokens: 0, completion_tokens: 0 };
@@ -691,7 +701,15 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
             out += first() + sseEvent(null, openAIChunk(model, { content: part.text }, null, null));
           }
           if (isRecord(part.functionCall)) {
-            out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: callIndex, id: `call_${callIndex}`, type: 'function', function: { name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '', arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}) } }] }, null, null));
+            const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
+            let id = supplied;
+            if (id === null || usedIds.has(id)) {
+              while (usedIds.has(`call_${fallbackIndex}`)) fallbackIndex += 1;
+              id = `call_${fallbackIndex}`;
+              fallbackIndex += 1;
+            }
+            usedIds.add(id);
+            out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: callIndex, id, type: 'function', function: { name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '', arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}) } }] }, null, null));
             callIndex += 1;
           }
         }

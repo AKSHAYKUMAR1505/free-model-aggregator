@@ -363,3 +363,36 @@ test('sseTextStream releases upstream generator on cancel and normal completion'
   await r2.cancel();
   assert.equal(finiteCleanups, 1);
 });
+
+test('geminiToOpenAIResponse and geminiSSEToOpenAI preserve supplied functionCall IDs without collisions', async () => {
+  const { geminiToOpenAIResponse, geminiSSEToOpenAI } = await import('./lib/wire.ts');
+  const payload = {
+    candidates: [{
+      content: {
+        parts: [
+          { functionCall: { id: 'provider_42', name: 'lookup', args: {} } },
+          { functionCall: { id: 'call_0', name: 'other', args: {} } },
+          { functionCall: { name: 'missing', args: {} } },
+          { functionCall: { id: '  ', name: 'blank', args: {} } },
+        ],
+      },
+    }],
+  };
+  const res = geminiToOpenAIResponse(payload, 'demo');
+  assert.deepEqual(
+    res.choices[0].message.tool_calls.map(c => c.id),
+    ['provider_42', 'call_0', 'call_1', 'call_2'],
+  );
+
+  const sseBody = 'data: ' + JSON.stringify(payload) + '\n\n';
+  const chunks = [];
+  for await (const c of geminiSSEToOpenAI(new Response(sseBody).body, 'demo')) chunks.push(c);
+  const sseIds = chunks
+    .join('')
+    .split('\n')
+    .filter(l => l.startsWith('data: {'))
+    .map(l => JSON.parse(l.slice(6)))
+    .flatMap(j => j.choices?.[0]?.delta?.tool_calls ?? [])
+    .map(tc => tc.id);
+  assert.deepEqual(sseIds, ['provider_42', 'call_0', 'call_1', 'call_2']);
+});

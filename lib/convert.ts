@@ -17,7 +17,12 @@ const routes = new Map([
 ]);
 export function convertRequest(route, model, input) {
   const convert = routes.get(route);
-  if (!convert || !model?.trim()) throw new Error('Choose a route and target model.');
+  // Check the type before trimming: a non-string model used to throw a TypeError.
+  if (!convert || typeof model !== 'string' || !model.trim()) {
+    throw new Error('Choose a route and target model.');
+  }
+  // Trim outer spaces once so every route sends the same identifier.
+  model = model.trim();
   const body = {...input};
   const roles = route.startsWith('anthropic') ? ['user','assistant'] : ['system','developer','user','assistant','tool'];
   if (!Array.isArray(body?.messages) || !body.messages.length ||

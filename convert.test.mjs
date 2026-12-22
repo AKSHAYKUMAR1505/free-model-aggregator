@@ -176,6 +176,22 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
 
+test('openai-to-gemini keeps the requested candidate count alongside temperature', () => {
+  const result = run('openai-to-gemini', { ...chat, n: 3, temperature: 0.4 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).generationConfig, { candidateCount: 3, temperature: 0.4 });
+});
+
+test('only positive integer counts are forwarded, and only to Gemini', async () => {
+  const { openAIToGeminiRequest, openAIToAnthropicRequest } = await import('./lib/wire.ts');
+  for (const n of [undefined, null, 0, -1, 1.5, '3', true]) {
+    const result = openAIToGeminiRequest({ ...chat, n }, 'target');
+    assert.equal(result.generationConfig, undefined);
+  }
+  const anthropic = openAIToAnthropicRequest({ ...chat, n: 3 }, 'target');
+  assert.deepEqual(anthropic, openAIToAnthropicRequest(chat, 'target'));
+});
+
 test('openai-to-gemini preserves seed and penalty controls including zero and omits unset', () => {
   const full = run('openai-to-gemini', {
     ...chat,

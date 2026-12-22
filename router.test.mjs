@@ -28,6 +28,33 @@ test('honor retry-after across requests, then recover',async()=>{
   assert.equal((await chat([local],'test')).text,'ok');
   assert.equal(count,2);
 });
+test('a failed or stalled body cleanup keeps the cooldown and the fallback',async()=>{
+  for(const cancel of [()=>{throw Error('cleanup failed')},()=>new Promise(()=>{})]){
+    let time=0;
+    const calls=[];
+    const chat=createRouter({key:'dummy',now:()=>time,request:async url=>{
+      const source=url.includes('127.0.0.1')?'ollama':'openrouter';
+      calls.push(source);
+      return source==='ollama'&&time<30000?new Response(new ReadableStream({cancel}),{status:429,headers:{'retry-after':'30'}}):ok();
+    }});
+    const first=await chat([local,cloud],'test');
+    assert.deepEqual([first.source,first.attempts],['openrouter',['ollama HTTP 429']]);
+    time=29999;
+    assert.deepEqual((await chat([local,cloud],'test')).attempts,['ollama cooling down']);
+    time=30000;
+    assert.equal((await chat([local,cloud],'test')).source,'ollama');
+    assert.deepEqual(calls,['ollama','openrouter','openrouter','ollama']);
+  }
+});
+test('a failed body cleanup does not hide an authorization error',async()=>{
+  const calls=[];
+  const chat=createRouter({key:'dummy',request:async url=>{
+    calls.push(url);
+    return new Response(new ReadableStream({cancel(){throw Error('cleanup failed')}}),{status:401});
+  }});
+  await assert.rejects(chat([local,cloud],'test'),/ollama HTTP 401/);
+  assert.equal(calls.length,1);
+});
 test('stop on authorization errors or safety refusals',async()=>{
   for(const response of [new Response('',{status:401}),Response.json({choices:[{finish_reason:'content_filter'}]})]){
     let count=0;

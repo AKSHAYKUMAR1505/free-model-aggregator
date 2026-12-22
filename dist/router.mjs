@@ -44,7 +44,8 @@ export function createRouter({request=fetch, key=process.env.OPENROUTER_API_KEY,
           body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
       } catch { attempts.push(source+' network failure'); continue; }
       if (!res.ok) {
-        await res.body?.cancel();
+        // Best effort: a cleanup that fails or stalls must not hide the status or hold up the fallback.
+        void res.body?.cancel().catch(()=>{});
         if (res.status===429) {
           const raw=res.headers.get('retry-after')?.trim();
           const ms=raw && /^\d+$/.test(raw) ? Number(raw)*1000 : Date.parse(raw)-now();

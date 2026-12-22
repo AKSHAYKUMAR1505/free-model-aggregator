@@ -69,10 +69,13 @@ function partOf(block: Json): Json | null {
   return null;
 }
 
-/** A tool_result block's content as text: its text blocks, or its JSON when it holds something else. */
+/** Chat Completions tool messages cannot carry image parts. */
 function toolResultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
+    if (content.some((block) => isRecord(block) && block.type === 'image')) {
+      throw new Error('Cannot convert tool_result with an image: Chat Completions tool messages only support text.');
+    }
     const text = textOf(content);
     return text !== '' ? text : JSON.stringify(content);
   }

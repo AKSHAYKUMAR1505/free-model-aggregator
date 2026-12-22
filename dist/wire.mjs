@@ -76,6 +76,9 @@ function partOf(block) {
 function toolResultText(content) {
     if (typeof content === 'string') return content;
     if (Array.isArray(content)) {
+        if (content.some((block)=>isRecord(block) && block.type === 'image')) {
+            throw new Error('Cannot convert tool_result with an image: Chat Completions tool messages only support text.');
+        }
         const text = textOf(content);
         return text !== '' ? text : JSON.stringify(content);
     }

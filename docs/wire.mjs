@@ -746,7 +746,8 @@ function geminiPromptBlocked(feedback) {
     const reason = isRecord(feedback) ? feedback.blockReason : undefined;
     return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
 }
-function geminiFinishReasonOf(reason) {
+function geminiFinishReasonOf(reason, hasCalls) {
+    if (hasCalls && reason === 'STOP') return 'tool_calls';
     if (reason === 'MAX_TOKENS') return 'length';
     if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
     return 'stop';
@@ -792,7 +793,7 @@ export function geminiToOpenAIResponse(body, model) {
         } : {}
     };
     if (calls.length > 0 && text === '') message.content = null;
-    const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback) ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason);
+    const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback) ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
     return {
         id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
         object: 'chat.completion',
@@ -820,7 +821,10 @@ export async function* geminiSSEToOpenAI(upstream, model) {
     let callIndex = 0;
     let fallbackIndex = 0;
     const usedIds = new Set();
-    let finish = null;
+    let blocked = false;
+    let finishReason;
+    let finishIndex = 0;
+    const callers = new Set();
     let sawUsage = false;
     const usage = {
         prompt_tokens: 0,
@@ -835,7 +839,8 @@ export async function* geminiSSEToOpenAI(upstream, model) {
         }, null, null));
     };
     const finishText = ()=>{
-        return sseEvent(null, openAIChunk(model, {}, finish ?? 'stop', sawUsage ? usage : null)) + 'data: [DONE]\n\n';
+        const finish = blocked ? 'content_filter' : geminiFinishReasonOf(finishReason, callers.has(finishIndex));
+        return sseEvent(null, openAIChunk(model, {}, finish, sawUsage ? usage : null)) + 'data: [DONE]\n\n';
     };
     try {
         for(;;){
@@ -869,10 +874,15 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                 let out = '';
                 const candidates = Array.isArray(body.candidates) ? body.candidates : [];
                 const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+                const candidateIndex = numberOrZero(candidate.index);
                 const geminiContent = isRecord(candidate.content) ? candidate.content : {};
                 const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-                if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) finish = 'content_filter';
-                else if (candidate.finishReason !== undefined) finish = geminiFinishReasonOf(candidate.finishReason);
+                if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) blocked = true;
+                else if (candidate.finishReason !== undefined) {
+                    blocked = false;
+                    finishReason = candidate.finishReason;
+                    finishIndex = candidateIndex;
+                }
                 for (const part of parts){
                     if (!isRecord(part)) continue;
                     if (typeof part.text === 'string' && part.text !== '') {
@@ -903,6 +913,7 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                             ]
                         }, null, null));
                         callIndex += 1;
+                        callers.add(candidateIndex);
                     }
                 }
                 if (isRecord(body.usageMetadata)) {

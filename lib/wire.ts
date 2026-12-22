@@ -388,13 +388,27 @@ function openAIChunk(model: string, delta: Json, finish: string | null, usage: J
   return chunk;
 }
 
+// CR already ends a line. Suppress a following LF even if it arrives in a
+// later read. An empty decode (e.g. partial UTF-8) must not clear that state.
+function sseDecoder(): (chunk?: Uint8Array) => string {
+  const decoder = new TextDecoder();
+  let afterCR = false;
+  return (chunk) => {
+    let text = decoder.decode(chunk, { stream: chunk !== undefined });
+    if (!text) return '';
+    if (afterCR && text.startsWith('\n')) text = text.slice(1);
+    afterCR = text.endsWith('\r');
+    return text.replace(/\r\n?/g, '\n');
+  };
+}
+
 /**
  * An Anthropic Messages SSE stream as canonical Chat Completions SSE text (terminated by [DONE]),
  * with the usage chunk OpenAI's stream_options.include_usage adds at the end.
  */
 export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>, model: string): AsyncGenerator<string> {
   const reader = upstream.getReader();
-  const decoder = new TextDecoder();
+  const decode = sseDecoder();
   let buffer = '';
   let toolIndex = -1;
   let started = false;
@@ -420,7 +434,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      buffer += decode(value);
       let at = buffer.indexOf('\n\n');
       while (at !== -1) {
         const frame = buffer.slice(0, at);
@@ -616,7 +630,7 @@ export function geminiToOpenAIResponse(body: Json, model: string): Json {
  */
 export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, model: string): AsyncGenerator<string> {
   const reader = upstream.getReader();
-  const decoder = new TextDecoder();
+  const decode = sseDecoder();
   let buffer = '';
   let started = false;
   let callIndex = 0;
@@ -635,7 +649,7 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      buffer += decode(value);
       let at = buffer.indexOf('\n\n');
       while (at !== -1) {
         const frame = buffer.slice(0, at);
@@ -704,7 +718,7 @@ export function sseEvent(event: string | null, data: unknown): string {
  */
 export async function* anthropicEventsFromOpenAI(upstream: ReadableStream<Uint8Array>, model: string): AsyncGenerator<string> {
   const reader = upstream.getReader();
-  const decoder = new TextDecoder();
+  const decode = sseDecoder();
   let buffer = '';
   let started = false;
   let finished = false;
@@ -833,7 +847,7 @@ export async function* anthropicEventsFromOpenAI(upstream: ReadableStream<Uint8A
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      buffer += decode(value);
       let at = buffer.indexOf('\n\n');
       while (at !== -1) {
         const frame = buffer.slice(0, at);
@@ -843,7 +857,7 @@ export async function* anthropicEventsFromOpenAI(upstream: ReadableStream<Uint8A
         at = buffer.indexOf('\n\n');
       }
     }
-    buffer += decoder.decode();
+    buffer += decode();
     if (buffer.trim() !== '') {
       for (const event of eventsOfFrame(buffer)) yield event;
       if (finished) return;

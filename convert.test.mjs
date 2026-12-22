@@ -20,6 +20,24 @@ test('OpenAI to Anthropic and back preserves system text and Unicode', () => {
   assert.equal(back.status,0,back.stderr);
   assert.deepEqual(JSON.parse(back.stdout).messages,chat.messages);
 });
+test('OpenAI and Anthropic preserve tool choices with tools present', () => {
+  const tools = [{type:'function', function:{name:'hi', parameters:{type:'object', properties:{}}}}];
+  for (const [openai, anthropic] of [
+    ['none', {type:'none'}],
+    ['required', {type:'any'}],
+    [{type:'function', function:{name:'hi'}}, {type:'tool', name:'hi'}],
+    [undefined, undefined],
+  ]) {
+    const forward = run('openai-to-anthropic', {...chat, tools, tool_choice:openai});
+    assert.equal(forward.status, 0, forward.stderr);
+    const request = JSON.parse(forward.stdout);
+    assert.deepEqual(request.tool_choice, anthropic);
+    assert.equal(request.tools[0].name, 'hi');
+    const back = run('anthropic-to-openai', request);
+    assert.equal(back.status, 0, back.stderr);
+    assert.deepEqual(JSON.parse(back.stdout).tool_choice, openai);
+  }
+});
 for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
   test(route + ' requires a conversation turn after separating system instructions', () => {
     for (const messages of [[system], [system, system], [{...system,role:'developer'}], [system,{...system,role:'developer'}]]) {

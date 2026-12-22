@@ -51,3 +51,38 @@ test('explicit catalog and rating free flags still override pricing inference', 
     ['explicit-free', true], ['explicit-paid', false], ['unknown', true], ['zero', false],
   ]);
 });
+
+
+test('catalog probe rejects malformed responses and accepts empty catalogs on each wire', async (t) => {
+  for (const [wire, key] of [['gemini', 'models'], ['openai', 'data'], ['anthropic', 'data']]) {
+    await t.test(wire, async (t) => {
+      const cases = [
+        [null, /expected a JSON object/],
+        [{}, new RegExp('expected a "' + key + '" array')],
+        [{ [key]: 'unavailable' }, new RegExp('expected a "' + key + '" array')],
+        [{ [key]: [], error: { message: 'provider unavailable' } }, /returned an error envelope/],
+        [{ [key]: [] }, null],
+      ];
+      let body;
+      t.mock.method(globalThis, 'fetch', async () => Response.json(body));
+
+      for (const [payload, expectedError] of cases) {
+        body = payload;
+        const probe = await probeProvider('https://example.invalid', { ...provider, wire });
+        assert.equal(probe.status, 200);
+        assert.deepEqual(probe.models, []);
+        const catalog = buildCatalog('https://example.invalid', [probe], null);
+        if (expectedError === null) {
+          assert.equal(probe.ok, true);
+          assert.equal(probe.error, null);
+          assert.equal(catalog.providers.length, 1);
+          assert.deepEqual(catalog.providers[0].models, []);
+        } else {
+          assert.equal(probe.ok, false);
+          assert.match(probe.error, expectedError);
+          assert.deepEqual(catalog.providers, []);
+        }
+      }
+    });
+  }
+});

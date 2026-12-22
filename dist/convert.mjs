@@ -24,7 +24,10 @@ const routes = new Map([
 ]);
 export function convertRequest(route, model, input) {
     const convert = routes.get(route);
-    if (!convert || !model?.trim()) throw new Error('Choose a route and target model.');
+    if (!convert || typeof model !== 'string' || !model.trim()) {
+        throw new Error('Choose a route and target model.');
+    }
+    model = model.trim();
     const body = {
         ...input
     };

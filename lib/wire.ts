@@ -425,7 +425,9 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
   const reader = upstream.getReader();
   const decode = sseDecoder();
   let buffer = '';
-  let toolIndex = -1;
+  // Anthropic counts every content block. Chat Completions counts only tools.
+  const toolIndexes = new Map<number | undefined, number>();
+  let nextToolIndex = 0;
   let started = false;
   const usage: Json = { prompt_tokens: 0, completion_tokens: 0 };
   let finish: string | null = null;
@@ -477,6 +479,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
           continue;
         }
         let out = '';
+        const blockIndex = typeof body.index === 'number' ? body.index : undefined;
         if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
           usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
         }
@@ -485,14 +488,21 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
             out += first() + sseEvent(null, openAIChunk(model, { content: body.delta.text }, null, null));
           }
           if (body.delta.type === 'input_json_delta' && typeof body.delta.partial_json === 'string' && body.delta.partial_json !== '') {
-            if (toolIndex === -1) toolIndex = 0;
-            out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: toolIndex, function: { arguments: body.delta.partial_json } }] }, null, null));
+            // An unindexed fragment can only be attributed to a single active tool.
+            const index = blockIndex === undefined
+              ? (toolIndexes.size === 1 ? toolIndexes.values().next().value : undefined)
+              : toolIndexes.get(blockIndex);
+            if (index !== undefined) {
+              out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index, function: { arguments: body.delta.partial_json } }] }, null, null));
+            }
           }
         }
         if (body.type === 'content_block_start' && isRecord(body.content_block) && body.content_block.type === 'tool_use') {
-          toolIndex = 0;
-          out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: 0, id: typeof body.content_block.id === 'string' ? body.content_block.id : 'toolu_0', type: 'function', function: { name: typeof body.content_block.name === 'string' ? body.content_block.name : '', arguments: '' } }] }, null, null));
+          const index = nextToolIndex++;
+          toolIndexes.set(blockIndex, index);
+          out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index, id: typeof body.content_block.id === 'string' ? body.content_block.id : `toolu_${index}`, type: 'function', function: { name: typeof body.content_block.name === 'string' ? body.content_block.name : '', arguments: '' } }] }, null, null));
         }
+        if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
         if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
           finish = finishReasonOf(body.delta.stop_reason);
           if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);

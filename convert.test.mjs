@@ -343,6 +343,55 @@ test('SSE readers deliver each event across split line endings and UTF-8', async
 });
 
 
+test('Anthropic stream keeps argument fragments with their tool, not the text block', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const start = (index, id) => ({
+    type: 'content_block_start', index, content_block: { type: 'tool_use', id, name: 'lookup', input: {} },
+  });
+  const part = (index, partial_json) => ({
+    type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json },
+  });
+  const stop = index => ({ type: 'content_block_stop', index });
+  const leading = [
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Looking up' } },
+    stop(0),
+  ];
+  async function collect(events) {
+    const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
+    let output = '';
+    for await (const chunk of anthropicSSEToOpenAI(new Blob([body]).stream(), 'demo')) output += chunk;
+    const deltas = output.split('\n\n').filter(Boolean).map(frame => JSON.parse(frame.slice(6)).choices[0].delta);
+    const calls = [];
+    for (const { tool_calls } of deltas) {
+      for (const call of tool_calls ?? []) {
+        if (call.id) {
+          assert.equal(call.index, calls.length, 'tool indexes must start at zero and advance once per call');
+          calls.push({ id: call.id, name: call.function.name, args: '' });
+        }
+        calls[call.index].args += call.function.arguments;
+      }
+    }
+    return { text: deltas.map(d => d.content ?? '').join(''), calls };
+  }
+
+  const first = { id: 'A', name: 'lookup', args: '{"n":1}' };
+  const second = { id: 'B', name: 'lookup', args: '{"n":2}' };
+  assert.deepEqual(await collect([
+    ...leading, start(1, 'A'), part(1, '{"n":'), part(1, '1}'), stop(1),
+    start(2, 'B'), part(2, '{"n":'), part(2, '2}'), stop(2),
+  ]), { text: 'Looking up', calls: [first, second] });
+  // A single current index would attach A's final fragment to B.
+  assert.deepEqual(await collect([
+    start(0, 'A'), part(0, '{"n":'), start(1, 'B'), part(1, second.args),
+    part(0, '1}'), stop(0), stop(1),
+  ]), { text: '', calls: [first, second] });
+  assert.deepEqual(await collect([
+    start(0, 'A'), part(undefined, first.args), stop(0),
+    start(1, 'B'), part(0, 'late'), part(1, second.args), stop(1),
+  ]), { text: '', calls: [first, second] });
+});
+
 test('anthropicEventsFromOpenAI stops at the first [DONE] sentinel', async () => {
   const { anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
   const frame = (s) => 'data: ' + s + '\n\n';

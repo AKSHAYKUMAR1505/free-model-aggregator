@@ -625,6 +625,25 @@ test('parallel_tool_calls=false and disable_parallel_tool_use round-trip across 
   assert.equal(revUnset.parallel_tool_calls, undefined);
 });
 
+test('OpenAI requests reject duplicate call IDs within one assistant message', async () => {
+  const { convertRequest } = await import('./lib/convert.ts');
+  const call = (id, name) => ({ id, type: 'function', function: { name, arguments: '{}' } });
+  const first = call('same', 'weather');
+  const second = call('same', 'clock');
+  const result = { role: 'tool', tool_call_id: 'same', content: 'sunny' };
+  for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+    const batch = { role: 'assistant', tool_calls: [first, second] };
+    for (const messages of [[batch], [batch, result]]) {
+      assert.throws(() => convertRequest(route, 'target', { messages }), /duplicate assistant tool call id/i);
+    }
+    // A later assistant message starts a new batch.
+    assert.doesNotThrow(() => convertRequest(route, 'target', { messages: [
+      { role: 'assistant', tool_calls: [first] }, result, user,
+      { role: 'assistant', tool_calls: [second] },
+    ] }));
+  }
+});
+
 test('openai-to-anthropic rejects missing, unknown, and duplicate tool_call_id without leaking content', () => {
   const secret = 'private-tool-result-42';
   const calls = [

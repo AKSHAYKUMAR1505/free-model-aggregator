@@ -64,8 +64,14 @@ export function convertRequest(route, model, input) {
                 if (!Array.isArray(message.tool_calls) || !message.tool_calls.every((call)=>validArguments(call?.function?.arguments))) {
                     throw new Error('Expected tool call arguments to be a JSON object.');
                 }
+                const batchIds = new Set();
                 for (const call of message.tool_calls){
-                    if (typeof call?.id === 'string' && call.id.trim() !== '') knownCallIds.add(call.id);
+                    if (typeof call?.id !== 'string' || call.id.trim() === '') continue;
+                    if (batchIds.has(call.id)) {
+                        throw new Error('Duplicate assistant tool call ID in the same message.');
+                    }
+                    batchIds.add(call.id);
+                    knownCallIds.add(call.id);
                 }
             }
             if (route === 'openai-to-anthropic' && message.role === 'tool') {

@@ -626,3 +626,27 @@ test('openai-to-anthropic rejects missing, unknown, and duplicate tool_call_id w
     ['c2', 'c1'],
   );
 });
+
+test('convertRequest validates and trims the target model on every route', async () => {
+  const { convertRequest } = await import('./lib/convert.ts');
+  const input = { messages: [{ role: 'user', content: 'hi' }] };
+  const routes = ['openai-to-anthropic', 'openai-to-gemini', 'anthropic-to-openai'];
+  for (const route of routes) {
+    for (const model of [123, null, undefined, {}, ['demo'], '', '   ']) {
+      assert.throws(
+        () => convertRequest(route, model, input),
+        { message: 'Choose a route and target model.' },
+        `${route} with model ${JSON.stringify(model)}`,
+      );
+    }
+    const padded = convertRequest(route, '  demo model  ', input);
+    const valid = convertRequest(route, 'vendor/demo:latest', input);
+    // Gemini requests carry the model in the URL, not in the body.
+    if (route === 'openai-to-gemini') {
+      assert.equal(padded.model, undefined, route);
+    } else {
+      assert.equal(padded.model, 'demo model', route);
+      assert.equal(valid.model, 'vendor/demo:latest', route);
+    }
+  }
+});

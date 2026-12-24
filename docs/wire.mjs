@@ -417,6 +417,15 @@ export function openAIToAnthropicRequest(body, model) {
     if (body.stream === true) out.stream = true;
     return out;
 }
+function anthropicUsage(usage) {
+    const prompt_tokens = numberOrZero(usage.input_tokens) + numberOrZero(usage.cache_creation_input_tokens) + numberOrZero(usage.cache_read_input_tokens);
+    const completion_tokens = numberOrZero(usage.output_tokens);
+    return {
+        prompt_tokens,
+        completion_tokens,
+        total_tokens: prompt_tokens + completion_tokens
+    };
+}
 export function anthropicToOpenAIResponse(body, model) {
     const content = [];
     const calls = [];
@@ -464,11 +473,7 @@ export function anthropicToOpenAIResponse(body, model) {
                 finish_reason: finishReasonOf(body.stop_reason)
             }
         ],
-        usage: {
-            prompt_tokens: numberOrZero(usage.input_tokens),
-            completion_tokens: numberOrZero(usage.output_tokens),
-            total_tokens: numberOrZero(usage.input_tokens) + numberOrZero(usage.output_tokens)
-        }
+        usage: anthropicUsage(usage)
     };
 }
 function openAIChunk(model, delta, finish, usage) {
@@ -508,10 +513,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
     const toolIndexes = new Map();
     let nextToolIndex = 0;
     let started = false;
-    const usage = {
-        prompt_tokens: 0,
-        completion_tokens: 0
-    };
+    let usage = {};
     let finish = null;
     let doneSent = false;
     const first = ()=>{
@@ -526,11 +528,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
         if (finish === null || doneSent) return '';
         doneSent = true;
         const parts = [];
-        const total_tokens = usage.prompt_tokens + usage.completion_tokens;
-        parts.push(sseEvent(null, openAIChunk(model, {}, finish, {
-            ...usage,
-            total_tokens
-        })));
+        parts.push(sseEvent(null, openAIChunk(model, {}, finish, anthropicUsage(usage))));
         parts.push('data: [DONE]\n\n');
         return parts.join('');
     };
@@ -568,7 +566,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
                 let out = '';
                 const blockIndex = typeof body.index === 'number' ? body.index : undefined;
                 if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
-                    usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
+                    usage = body.message.usage;
                 }
                 if (body.type === 'content_block_delta' && isRecord(body.delta)) {
                     if (body.delta.type === 'text_delta' && typeof body.delta.text === 'string' && body.delta.text !== '') {
@@ -610,9 +608,18 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
                     }, null, null));
                 }
                 if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
-                if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
-                    finish = finishReasonOf(body.delta.stop_reason);
-                    if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);
+                if (body.type === 'message_delta') {
+                    if (isRecord(body.usage)) {
+                        for (const key of [
+                            'input_tokens',
+                            'cache_creation_input_tokens',
+                            'cache_read_input_tokens',
+                            'output_tokens'
+                        ]){
+                            if (body.usage[key] != null) usage[key] = body.usage[key];
+                        }
+                    }
+                    if (isRecord(body.delta) && body.delta.stop_reason !== undefined) finish = finishReasonOf(body.delta.stop_reason);
                 }
                 if (out !== '') yield out;
                 at = buffer.indexOf('\n\n');

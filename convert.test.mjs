@@ -200,6 +200,24 @@ test('single stop string and stop array survive both OpenAI conversions', () => 
   assert.equal(arrGemini.status, 0, arrGemini.stderr);
   assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
 });
+
+test('empty stop strings are omitted in both OpenAI conversions', () => {
+  const emptyAnthropic = run('openai-to-anthropic', {...chat, stop: ''});
+  assert.equal(emptyAnthropic.status, 0, emptyAnthropic.stderr);
+  assert.equal(JSON.parse(emptyAnthropic.stdout).stop_sequences, undefined);
+
+  const emptyGemini = run('openai-to-gemini', {...chat, stop: ''});
+  assert.equal(emptyGemini.status, 0, emptyGemini.stderr);
+  assert.equal(JSON.parse(emptyGemini.stdout).generationConfig?.stopSequences, undefined);
+
+  const mixedAnthropic = run('openai-to-anthropic', {...chat, stop: ['', 'END', '']});
+  assert.equal(mixedAnthropic.status, 0, mixedAnthropic.stderr);
+  assert.deepEqual(JSON.parse(mixedAnthropic.stdout).stop_sequences, ['END']);
+
+  const mixedGemini = run('openai-to-gemini', {...chat, stop: ['', 'END', '']});
+  assert.equal(mixedGemini.status, 0, mixedGemini.stderr);
+  assert.deepEqual(JSON.parse(mixedGemini.stdout).generationConfig.stopSequences, ['END']);
+});
 test('openai-to-gemini rejects remote image URLs without leaking them and keeps data URLs', () => {
   const remoteUrl = 'https://example.org/secret-path.png';
   const remote = run('openai-to-gemini', {

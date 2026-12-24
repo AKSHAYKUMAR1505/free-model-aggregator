@@ -9,7 +9,11 @@ Zero-dependency Node.js 24 toolkit for offline chat request conversion, a loopba
 Convert chat requests between OpenAI, Anthropic, and Gemini formats offline with no dependencies or API keys.
 
 ```sh
-npm install -g https://github.com/AryanPatelx/free-model-aggregator/releases/download/v0.3.0/free-model-aggregator-0.3.0.tgz
+# Run or install from npm (once v0.4.0 is published):
+npx free-model-aggregator --help
+# Or install from the GitHub release tarball fallback:
+npm install -g https://github.com/AryanPatelx/free-model-aggregator/releases/download/v0.4.0/free-model-aggregator-0.4.0.tgz
+
 echo '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":64}' | fma openai-to-anthropic example-model
 ```
 
@@ -25,20 +29,34 @@ The [browser playground](https://aryanpatelx.github.io/free-model-aggregator/) r
 Run a loopback-only (`127.0.0.1:4141`) OpenAI- and Anthropic-compatible proxy with **streaming (SSE), tool calling, and vision** support plus ordered failover:
 
 ```sh
+fma init
+fma serve --config fma.json --strategy fastest
 fma serve --models ollama/llama3.2,openrouter/OWNER/MODEL:free
-# or configure via environment variable:
+# or configure via environment variables:
 FMA_MODELS="ollama/llama3.2,groq/llama-3.3-70b-versatile" fma serve --port 4141
 ```
 
-Flags: `--host` (default `127.0.0.1`), `--port` (default `4141`), `--models` (comma-separated `provider/model` list; falls back to `FMA_MODELS`).
+Flags: `--config <path>` (defaults to `FMA_CONFIG_PATH` or `./fma.json` if present), `--host` (default `127.0.0.1`), `--port` (default `4141`), `--models` (comma-separated `provider/model` list; falls back to `FMA_MODELS`), `--strategy order|fastest` (default `order`; `fastest` sorts candidates using EWMA latency from `state.json`), `--timeout <ms>` (`1000`–`300000`, default `30000`), and `--token <secret>` (falls back to `FMA_PROXY_TOKEN`). Binding to a non-loopback `--host` logs a warning — always set `--token` / `FMA_PROXY_TOKEN` if exposing beyond loopback.
+
+### Configuration (`fma init` & `fma.json`)
+
+Run `fma init` to generate a starter `fma.json` plus ready-to-paste snippets for `curl`, Cursor, Cline, OpenCode, and Claude Code. Supported keys:
+- `models`: array of `provider/model` IDs.
+- `aliases`: map of alias name (e.g. `auto`, `fast`, `coding`) to ordered `provider/model` arrays.
+- `strategy`: `"order"` (default) or `"fastest"` (uses EWMA latency recorded in `state.json`).
+- `timeout`: request timeout in ms (`1000`–`300000`, default `30000`).
+- `host` / `port`: bind address (default `127.0.0.1:4141`).
+- `customProviders`: extra OpenAI-compatible endpoints (`name`, `base`, `wire: "openai"`, `local`, `keyEnv`). Always reference credentials via `keyEnv` (environment variable name) — raw secret fields (`apiKey`, `token`, `secret`, etc.) are rejected.
 
 Endpoints:
-- `GET /health` — server host, configured models, and provider configuration flags (never secrets).
+- `GET /health` — server host, configured models, and provider configuration flags (never secrets; returns minimal `{ "ok": true }` when unauthenticated and `--token` is set).
+- `GET /stats` — live request counts, failover counts, EWMA latency, and active cooldowns (zero prompts or secrets).
 - `GET /v1/models` — configured model list (OpenAI shape, or Anthropic shape when `x-api-key` is sent).
 - `POST /v1/chat/completions` — OpenAI-format chat requests (JSON or `stream: true` SSE).
 - `POST /v1/messages` — Anthropic-format messages requests (JSON or `stream: true` SSE).
+- `POST /v1/messages/count_tokens` — offline token estimator for Claude Code compatibility.
 
-Requests targeting a configured `provider/model` try that model first, followed by the remaining configured models. Using `"model": "auto"` (or an alias) walks the configured list in order.
+Requests targeting a configured `provider/model` try that model first, followed by the remaining configured models. Using `"model": "auto"` (or a configured alias) resolves and walks the candidate list according to `--strategy`.
 
 ### Client configs
 
@@ -101,6 +119,8 @@ Check current rate limits, data policies, and free-tier terms directly with each
 
 - Streams translate between Anthropic SSE, Gemini SSE, and OpenAI SSE chunks without buffering the full response.
 - Tool calls, parallel tool indices, `tool_choice`, tool results, and inline `image_url` vision parts pass through intact where supported by the target wire.
+- Failover is **capability-aware** (`tools` / `vision`): candidates known not to support the required capability are skipped or deprioritized before fallback.
+- Failover supports **pre-first-chunk SSE failover**: if a streaming upstream fails before emitting its first chunk, the proxy seamlessly retries the next candidate.
 - Failover triggers on network errors, timeouts, HTTP `408`/`429`/`5xx`, truncated/malformed JSON, and retryable OpenRouter HTTP 200 error payloads.
 - Non-retryable client/auth errors (`400`, `401`, `403`, `404`) and content refusals (`refusal` / `content_filter`) stop immediately instead of retrying on another provider.
 
@@ -146,10 +166,10 @@ import { createProxyRouter, createProxyServer } from 'free-model-aggregator/prox
 
 ## Security & Privacy Model
 
-- **Loopback-only default**: `fma serve` binds to `127.0.0.1` unless you explicitly pass `--host`.
+- **Loopback-only default & optional proxy token**: `fma serve` binds to `127.0.0.1` unless you explicitly pass `--host`. Non-loopback binds emit a warning; use `--token <secret>` or `FMA_PROXY_TOKEN` to require bearer/`x-api-key` auth.
 - **Opt-in remote fallbacks**: every selected fallback model may receive the same prompt (including after a timeout). Only list remote providers you consent to sending that data to.
-- **Zero secret echoing**: API keys and `Authorization` / `x-api-key` headers are never printed in CLI output, `/health`, `fma doctor`, `state.json`, or error messages.
-- **Hardened requests & state**: catalog discovery uses `redirect: 'error'`, proxy requests are capped at 4 MiB (`413` on overflow), state stores only cooldown timestamps, latency stats, and truncated error codes, and there is zero telemetry.
+- **Zero secret echoing**: API keys and `Authorization` / `x-api-key` headers are never printed in CLI output, `/health`, `/stats`, `fma doctor`, `state.json`, or error messages. `fma.json` rejects raw secret fields and requires `keyEnv`.
+- **Hardened requests & state**: catalog discovery uses `redirect: 'error'`, proxy requests are capped at 4 MiB (`413` on overflow), `state.json` and `/stats` store only counts, cooldown timestamps, latency stats, and truncated error codes (zero prompts or secrets), and there is zero telemetry.
 - **Offline playground**: `docs/index.html` enforces `default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'`.
 
 ## Contribute
@@ -168,7 +188,7 @@ Edit source modules in the repo root and `lib/`; commit regenerated files in `di
 
 Thank you to everyone who has contributed fixes, tests, and documentation:
 
-@airwaves913 · @amanpandey9096 · @Amritanshu355 · @AnkitPorwal04 · @devoleve · @Eljees · @EwertonLealBR · @hunkyukang · @k9ddo · @Mahdere2 · @MalcolmChen97 · @MancheelaNithinkumar · @memostudycode · @semih-aydin · @senarais · @syrah09 — plus `nightlab-agent` (automated)
+@airwaves913 · @amanpandey9096 · @Amritanshu355 · @AnkitPorwal04 · @devoleve · @Eljees · @EwertonLealBR · @hunkyukang · @k9ddo · @Mahdere2 · @MalcolmChen97 · @MancheelaNithinkumar · @memostudycode · @prascli · @semih-aydin · @senarais · @syrah09 — plus `nightlab-agent` (automated)
 
 ## Maintenance & History
 

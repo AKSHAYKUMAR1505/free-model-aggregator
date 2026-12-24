@@ -2,6 +2,24 @@
 
 All notable changes to `free-model-aggregator` are documented here.
 
+## [0.4.0] - 2026-12-25
+
+### Added
+- **Config file & setup command (`fma.json`, `fma init`, `--config <path>`)**: supports `models`, `aliases`, `strategy`, `timeout`, `host`, `port`, and `customProviders` using `keyEnv` (raw secret fields are rejected); `fma init` writes a starter `fma.json` with ready-to-paste client snippets.
+- **Latency-aware routing (`--strategy order|fastest`)**: `fastest` orders candidate models by EWMA latency persisted in `state.json`.
+- **Proxy authentication (`--token <secret>` / `FMA_PROXY_TOKEN`)**: optional token protection for `fma serve`, plus a warning when binding to a non-loopback `--host`.
+- **`POST /v1/messages/count_tokens`**: offline token estimator endpoint for Claude Code compatibility.
+- **`GET /stats`**: live request counts, failover counts, EWMA latency, and active cooldowns with zero prompts or secrets.
+- **Capability-aware & pre-first-chunk SSE failover**: accounts for `tools` / `vision` requirements and fails over to the next candidate if a streaming upstream errors before emitting its first chunk.
+- **npm publish workflow (`.github/workflows/publish.yml`)**: publishes on `v*` tags and `workflow_dispatch` with OIDC provenance (`id-token: write`) and optional `NPM_TOKEN` secret fallback.
+
+### Fixes
+- **Mid-stream Gemini errors (PR #93, `@prascli`)**: report Gemini stream errors (including on the first stream event) instead of completing normally.
+- **Gemini catalog pagination (PR #94, `@MancheelaNithinkumar`)**: follow pagination tokens when discovering Gemini models in `lib/providers.ts`.
+
+### Changed
+- Documentation updated for `v0.4.0` (`npx free-model-aggregator` and GitHub release `.tgz` fallback), new proxy/config features, and contributor credits (`@prascli`).
+
 ## v0.3.0 — 2026-12-24
 
 ### Added

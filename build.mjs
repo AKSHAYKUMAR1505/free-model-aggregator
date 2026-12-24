@@ -6,4 +6,4 @@ for(const name of ['record','wire','convert']){
   const js=stripTypeScriptTypes(src,{mode:'transform'}).replaceAll(".ts'",".mjs'").replaceAll('.ts"', '.mjs"');
   for(const dir of ['docs','dist']) writeFileSync(dir+'/'+name+'.mjs',js);
 }
-for(const file of ['router.mjs','adapters.mjs','state.mjs','doctor.mjs','proxy.mjs','cli.mjs']) writeFileSync('dist/'+file,readFileSync(file,'utf8').replaceAll('\r',''));
+for(const file of ['router.mjs','adapters.mjs','config.mjs','state.mjs','doctor.mjs','proxy.mjs','cli.mjs']) writeFileSync('dist/'+file,readFileSync(file,'utf8').replaceAll('\r',''));

@@ -1,26 +1,272 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
-<title>Free Model Aggregator · Request converter</title>
-<link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script></head>
-<body><main>
-<header><strong><span class="icon" aria-hidden="true">⇄</span> Free Model Aggregator</strong><a href="https://github.com/AryanPatelx/free-model-aggregator">GitHub ↗</a></header>
-<h1>Translate a chat request</h1>
-<p>Check how messages and settings map between APIs. Conversion runs in this tab.</p>
-<div class="bar"><label>Conversion<select id="route">
-<option value="openai-to-anthropic">OpenAI → Anthropic</option>
-<option value="openai-to-gemini">OpenAI → Gemini</option>
-<option value="anthropic-to-openai">Anthropic → OpenAI</option>
-</select></label>
-<label id="target">Target model<input id="model" value="example-model" autocomplete="off"></label>
-<button id="sample">Load example</button></div>
-<section>
-<article><div class="top"><label for="input">Input JSON</label><button id="clear">Clear</button></div>
-<textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea></article>
-<article><div class="top"><label for="output">Converted JSON</label><button id="copy">Copy JSON</button></div>
-<textarea id="output" readonly spellcheck="false"></textarea></article>
-</section>
-<p id="status" role="status"></p>
-<footer>Use synthetic examples and keep keys out of requests. Unsupported fields may be omitted. Inspect the result before sending it to a provider. <a href="https://github.com/AryanPatelx/free-model-aggregator/issues">Report a conversion issue ↗</a><p><a href="https://github.com/AryanPatelx/free-model-aggregator/blob/main/CONTRIBUTING.md">Try a first contribution ↗</a> · Reproduce a conversion bug with synthetic input. No API key needed.</p></footer>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Free Model Aggregator · Offline Workbench</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="icon" aria-hidden="true">⇄</span>
+        <strong>Free Model Aggregator</strong>
+        <span class="pill">Offline</span>
+      </div>
+      <nav class="header-links" aria-label="Project links">
+        <a href="https://github.com/AryanPatelx/free-model-aggregator">GitHub ↗</a>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <h1>API translation workbench</h1>
+      <p>Convert requests, inspect round-trip diffs, simulate SSE streams, and wire local coding tools to <code>fma serve</code>. Everything runs locally in this tab with zero network calls.</p>
+    </div>
+
+    <div class="tablist" role="tablist" aria-label="Workbench sections">
+      <button type="button" class="tab" role="tab" id="tab-converter" aria-selected="true" aria-controls="panel-converter" tabindex="0">Request Converter</button>
+      <button type="button" class="tab" role="tab" id="tab-sse" aria-selected="false" aria-controls="panel-sse" tabindex="-1">SSE Stream Simulator</button>
+      <button type="button" class="tab" role="tab" id="tab-quickstart" aria-selected="false" aria-controls="panel-quickstart" tabindex="-1">Local Proxy Quickstart</button>
+    </div>
+
+    <!-- Tab 1: Request Converter & Round-Trip Diff -->
+    <section class="tabpanel" role="tabpanel" id="panel-converter" aria-labelledby="tab-converter">
+      <div class="bar">
+        <label class="field" for="route">Conversion
+          <select id="route">
+            <option value="openai-to-anthropic">OpenAI → Anthropic</option>
+            <option value="openai-to-gemini">OpenAI → Gemini</option>
+            <option value="anthropic-to-openai">Anthropic → OpenAI</option>
+          </select>
+        </label>
+        <label class="field" id="target" for="model">Target model
+          <input id="model" value="example-model" autocomplete="off">
+        </label>
+        <div class="bar-actions">
+          <button type="button" id="sample">Load example</button>
+          <button type="button" id="copy-curl">Copy as curl</button>
+          <button type="button" id="diff-toggle" aria-expanded="true" aria-controls="diff-panel">Round-trip diff</button>
+        </div>
+      </div>
+
+      <div class="split">
+        <article class="pane">
+          <div class="top">
+            <label for="input">Input JSON</label>
+            <div class="top-actions">
+              <button type="button" class="btn-sm" id="sample-tools">Tool example</button>
+              <button type="button" class="btn-sm" id="clear">Clear</button>
+            </div>
+          </div>
+          <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+        </article>
+
+        <article class="pane">
+          <div class="top">
+            <label for="output">Converted JSON</label>
+            <div class="top-actions">
+              <button type="button" class="btn-sm btn-primary" id="copy">Copy JSON</button>
+            </div>
+          </div>
+          <textarea id="output" class="output-area" readonly spellcheck="false"></textarea>
+        </article>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+
+      <div id="diff-panel" class="card diff-panel">
+        <div class="card-head">
+          <div>
+            <h2>Round-trip Diff</h2>
+            <p class="muted" id="diff-subtitle">OpenAI → Anthropic → OpenAI</p>
+          </div>
+          <div class="diff-summary" id="diff-summary" aria-live="polite"></div>
+        </div>
+        <p class="muted diff-note" id="diff-note" hidden></p>
+        <div class="table-wrap" id="diff-table-wrap">
+          <table class="diff-table">
+            <thead>
+              <tr>
+                <th scope="col">Key</th>
+                <th scope="col">Input</th>
+                <th scope="col">Round-trip</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="diff-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: SSE Stream Simulator -->
+    <section class="tabpanel" role="tabpanel" id="panel-sse" aria-labelledby="tab-sse" hidden>
+      <div class="bar">
+        <label class="field" for="sse-format">Upstream SSE format
+          <select id="sse-format">
+            <option value="anthropic">Anthropic Messages SSE → OpenAI chunks</option>
+            <option value="gemini">Gemini SSE → OpenAI chunks</option>
+          </select>
+        </label>
+        <label class="field" for="sse-model">Model name
+          <input id="sse-model" value="example-model" autocomplete="off">
+        </label>
+        <div class="bar-actions">
+          <button type="button" id="sse-sample-text">Text + Usage</button>
+          <button type="button" id="sse-sample-tool">Tool Call</button>
+          <button type="button" class="btn-primary" id="sse-run">Simulate</button>
+        </div>
+      </div>
+
+      <div class="split">
+        <article class="pane">
+          <div class="top">
+            <label for="sse-input">Upstream raw SSE frames</label>
+            <div class="top-actions">
+              <button type="button" class="btn-sm" id="sse-clear">Clear</button>
+            </div>
+          </div>
+          <textarea id="sse-input" class="tall-area" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+        </article>
+
+        <article class="pane sim-right">
+          <div class="top">
+            <span>Converted OpenAI chunks</span>
+            <div class="top-actions">
+              <button type="button" class="btn-sm btn-primary" id="sse-copy">Copy SSE</button>
+            </div>
+          </div>
+          <div class="sim-summary" id="sse-summary"></div>
+          <div class="chunk-list" id="sse-cards" aria-live="polite"></div>
+          <div class="raw-wrap">
+            <label class="raw-label" for="sse-output">Raw OpenAI SSE output</label>
+            <textarea id="sse-output" class="output-area raw-area" readonly spellcheck="false"></textarea>
+          </div>
+        </article>
+      </div>
+
+      <p id="sse-status" class="status" role="status"></p>
+    </section>
+
+    <!-- Tab 3: Local Proxy Quickstart -->
+    <section class="tabpanel" role="tabpanel" id="panel-quickstart" aria-labelledby="tab-quickstart" hidden>
+      <div class="privacy-banner card">
+        <strong>Loopback-only by default.</strong>
+        <span><code>fma serve</code> binds to <code>127.0.0.1:4141</code>, forwards only to providers you configure, and never logs or echoes API keys.</span>
+      </div>
+
+      <p id="qs-status" class="status" role="status"></p>
+
+      <div class="snippet-grid">
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>1. Run CLI &amp; Diagnostics</h2>
+              <p class="muted">Zero global install needed. Check local and configured providers.</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-cli">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-cli">npx free-model-aggregator
+
+# Check reachability and cooldowns (no keys printed)
+fma doctor
+
+# Start local OpenAI + Anthropic compatible proxy
+fma serve --models ollama/qwen2.5-coder:7b,openrouter/meta-llama/llama-3.3-70b-instruct:free</code></pre>
+        </article>
+
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>2. curl (Chat Completions &amp; Messages)</h2>
+              <p class="muted">Verify both endpoints against <code>http://127.0.0.1:4141</code>.</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-curl">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-curl"># OpenAI format
+curl http://127.0.0.1:4141/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'
+
+# Anthropic format
+curl http://127.0.0.1:4141/v1/messages \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto","max_tokens":128,"messages":[{"role":"user","content":"Hello"}]}'</code></pre>
+        </article>
+
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>3. Cursor</h2>
+              <p class="muted">Settings → Models → OpenAI API Key</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-cursor">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-cursor">Override OpenAI Base URL: http://127.0.0.1:4141/v1
+API Key: local-proxy
+Model: auto</code></pre>
+        </article>
+
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>4. Cline</h2>
+              <p class="muted">Extension Settings → API Provider: OpenAI Compatible</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-cline">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-cline">API Provider: OpenAI Compatible
+Base URL: http://127.0.0.1:4141/v1
+API Key: local-proxy
+Model ID: auto</code></pre>
+        </article>
+
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>5. OpenCode</h2>
+              <p class="muted"><code>opencode.json</code> provider block</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-opencode">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-opencode">{
+  "provider": {
+    "fma": {
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:4141/v1",
+        "apiKey": "local-proxy"
+      },
+      "models": {
+        "auto": { "name": "Free Model Aggregator (auto)" }
+      }
+    }
+  }
+}</code></pre>
+        </article>
+
+        <article class="card snippet-card">
+          <div class="card-head">
+            <div>
+              <h2>6. Claude Code</h2>
+              <p class="muted">Uses the native Anthropic <code>/v1/messages</code> endpoint.</p>
+            </div>
+            <button type="button" class="btn-sm" data-copy-target="snip-claude">Copy</button>
+          </div>
+          <pre class="code-block"><code id="snip-claude">ANTHROPIC_BASE_URL=http://127.0.0.1:4141 \
+ANTHROPIC_AUTH_TOKEN=local-proxy \
+claude</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>Use synthetic examples and keep keys out of requests. Unsupported fields may be omitted. Inspect results before sending them to a provider. <a href="https://github.com/AryanPatelx/free-model-aggregator/issues">Report a conversion issue ↗</a></p>
+      <p><a href="https://github.com/AryanPatelx/free-model-aggregator/blob/main/CONTRIBUTING.md">Try a first contribution ↗</a> · Reproduce a conversion bug with synthetic input. No API key needed.</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
   "name": "free-model-aggregator",
-  "version": "0.2.0",
-  "description": "Offline chat request conversion and explicit model fallback for Ollama and OpenRouter",
+  "version": "0.3.0",
+  "description": "Offline chat request conversion, streaming local proxy, and multi-provider free-model failover (Ollama, LM Studio, OpenRouter, Groq, Cerebras, Mistral, Gemini)",
   "type": "module",
   "license": "MIT",
   "repository": "github:AryanPatelx/free-model-aggregator",
@@ -14,7 +14,11 @@
   },
   "exports": {
     ".": "./dist/convert.mjs",
-    "./router": "./dist/router.mjs"
+    "./router": "./dist/router.mjs",
+    "./adapters": "./dist/adapters.mjs",
+    "./state": "./dist/state.mjs",
+    "./doctor": "./dist/doctor.mjs",
+    "./proxy": "./dist/proxy.mjs"
   },
   "files": [
     "dist"

@@ -565,6 +565,13 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
                     at = buffer.indexOf('\n\n');
                     continue;
                 }
+                if (body.type === 'error' || eventName === 'error') {
+                    const error = isRecord(body.error) ? body.error : {};
+                    const message = typeof error.message === 'string' && error.message.trim() !== '' ? error.message : 'Anthropic stream failed';
+                    const code = typeof error.type === 'string' && error.type.trim() !== '' ? error.type : 'stream_error';
+                    yield sseEvent(null, openAIError(message, 'api_error', code));
+                    throw new Error(`Anthropic stream error ${code}: ${message}`);
+                }
                 let out = '';
                 const blockIndex = typeof body.index === 'number' ? body.index : undefined;
                 if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {

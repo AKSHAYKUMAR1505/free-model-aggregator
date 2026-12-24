@@ -142,6 +142,41 @@ test('a streamed Gemini prompt block survives a trailing usage frame', async () 
   assert.equal(chunk.choices[0].finish_reason, 'content_filter');
   assert.equal(chunk.usage.prompt_tokens, 4);
 });
+test('an Anthropic stream error preserves partial text and prevents a normal ending', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const frames = [
+    {type: 'content_block_delta', index: 0, delta: {type: 'text_delta', text: 'partial'}},
+    {type: 'message_delta', delta: {stop_reason: 'end_turn'}},
+    {type: 'error', error: {type: 'overloaded_error', message: 'Busy'}},
+    {type: 'content_block_delta', index: 0, delta: {type: 'text_delta', text: 'too late'}},
+  ];
+  const stream = new Response(frames.map(body => 'data: ' + JSON.stringify(body) + '\n\n').join('')).body;
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of anthropicSSEToOpenAI(stream, 'demo')) chunks.push(chunk);
+  }, /overloaded_error.*Busy/);
+  const events = chunks.join('').trim().split('\n\n');
+  assert.ok(!events.includes('data: [DONE]'));
+  const [role, text, failure, ...later] = events.map(event => JSON.parse(event.slice(6)));
+  assert.equal(role.choices[0].delta.role, 'assistant');
+  assert.equal(text.choices[0].delta.content, 'partial');
+  assert.equal(text.choices[0].finish_reason, null);
+  assert.deepEqual(failure, {error: {type: 'api_error', code: 'overloaded_error', message: 'Busy'}});
+  assert.deepEqual(later, []);
+  assert.equal(stream.locked, false);
+});
+test('an initial Anthropic error event has safe defaults and emits no assistant chunk', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const stream = new Response('event: error\ndata: {"error":{}}\n\n').body;
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of anthropicSSEToOpenAI(stream, 'demo')) chunks.push(chunk);
+  }, /Anthropic stream failed/);
+  assert.equal(chunks.length, 1);
+  assert.deepEqual(JSON.parse(chunks[0].slice(6)), {
+    error: {type: 'api_error', code: 'stream_error', message: 'Anthropic stream failed'},
+  });
+});
 test('a Gemini stream error after partial text surfaces the error instead of finishing normally', async () => {
   const frames = [
     {candidates: [{content: {parts: [{text: 'The answer is'}]}}]},

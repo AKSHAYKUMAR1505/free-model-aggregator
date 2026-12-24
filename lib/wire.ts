@@ -418,8 +418,8 @@ function sseDecoder(): (chunk?: Uint8Array) => string {
 }
 
 /**
- * An Anthropic Messages SSE stream as canonical Chat Completions SSE text (terminated by [DONE]),
- * with the usage chunk OpenAI's stream_options.include_usage adds at the end.
+ * An Anthropic Messages SSE stream as canonical Chat Completions SSE text.
+ * Success ends with usage and [DONE]. An error emits one error frame and rejects the iterator.
  */
 export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>, model: string): AsyncGenerator<string> {
   const reader = upstream.getReader();
@@ -478,6 +478,15 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
         if (!isRecord(body)) {
           at = buffer.indexOf('\n\n');
           continue;
+        }
+        if (body.type === 'error' || eventName === 'error') {
+          const error = isRecord(body.error) ? body.error : {};
+          const message = typeof error.message === 'string' && error.message.trim() !== ''
+            ? error.message
+            : 'Anthropic stream failed';
+          const code = typeof error.type === 'string' && error.type.trim() !== '' ? error.type : 'stream_error';
+          yield sseEvent(null, openAIError(message, 'api_error', code));
+          throw new Error(`Anthropic stream error ${code}: ${message}`);
         }
         let out = '';
         const blockIndex = typeof body.index === 'number' ? body.index : undefined;

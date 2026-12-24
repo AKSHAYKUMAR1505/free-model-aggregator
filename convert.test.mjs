@@ -294,6 +294,47 @@ test('single stop string and stop array survive both OpenAI conversions', () => 
   assert.equal(arrGemini.status, 0, arrGemini.stderr);
   assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
 });
+for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+  test(route + ' converts a string image_url like the object form', () => {
+    const url = 'data:image/png;base64,iVBORw0KGgo=';
+    const ask = image_url => run(route, {
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image_url', image_url }] }],
+    });
+    const asString = ask(url);
+    assert.equal(asString.status, 0, asString.stderr);
+    const body = JSON.parse(asString.stdout);
+    const image = route === 'openai-to-anthropic' ? body.messages[0].content[1] : body.contents[0].parts[1];
+    assert.deepEqual(image, route === 'openai-to-anthropic'
+      ? { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }
+      : { inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgo=' } });
+    assert.deepEqual(body, JSON.parse(ask({ url }).stdout));
+  });
+}
+
+test('a remote string image_url becomes an Anthropic URL source and is rejected for Gemini', () => {
+  const remoteUrl = 'https://example.org/secret-path.png';
+  const input = { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: remoteUrl }] }] };
+  const anthropic = run('openai-to-anthropic', input);
+  assert.equal(anthropic.status, 0, anthropic.stderr);
+  assert.deepEqual(JSON.parse(anthropic.stdout).messages[0].content, [
+    { type: 'image', source: { type: 'url', url: remoteUrl } },
+  ]);
+  const gemini = run('openai-to-gemini', input);
+  assert.equal(gemini.status, 1);
+  assert.equal(gemini.stdout, '');
+  assert.doesNotMatch(gemini.stderr, /secret-path|example\.org/);
+});
+
+test('an empty or non-string image_url adds no image', () => {
+  for (const image_url of ['', 7, null, {}, { url: '' }]) {
+    const result = run('openai-to-anthropic', {
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image_url', image_url }] }],
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).messages[0].content, [{ type: 'text', text: 'look' }]);
+  }
+});
+
 test('openai-to-gemini rejects remote image URLs without leaking them and keeps data URLs', () => {
   const remoteUrl = 'https://example.org/secret-path.png';
   const remote = run('openai-to-gemini', {

@@ -248,6 +248,12 @@ export function openAIToAnthropic(body: Json, model: string): Json {
 // canonical -> anthropic upstream (a provider on the anthropic wire)
 // ---------------------------------------------------------------------------
 
+/** Read the URL of an image_url part, which clients send as an object with `url` or as a plain string. */
+function imageUrlOf(value: unknown): string {
+  const url = isRecord(value) ? value.url : value;
+  return typeof url === 'string' ? url : '';
+}
+
 /** A canonical (Chat Completions) request as an Anthropic Messages request that names `model`. */
 export function openAIToAnthropicRequest(body: Json, model: string): Json {
   const systemParts: string[] = [];
@@ -298,8 +304,8 @@ export function openAIToAnthropicRequest(body: Json, model: string): Json {
           blocks.push({ type: 'text', text: part.text });
           continue;
         }
-        if (part.type === 'image_url' && isRecord(part.image_url)) {
-          const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+        if (part.type === 'image_url') {
+          const url = imageUrlOf(part.image_url);
           const data = url.match(/^data:([^;]+);base64,(.+)$/i);
           if (data !== null) {
             blocks.push({ type: 'image', source: { type: 'base64', media_type: data[1], data: data[2] } });
@@ -561,8 +567,8 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
       for (const part of content) {
         if (!isRecord(part)) continue;
         if (part.type === 'text' && typeof part.text === 'string') parts.push({ text: part.text });
-        if (part.type === 'image_url' && isRecord(part.image_url)) {
-          const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+        if (part.type === 'image_url') {
+          const url = imageUrlOf(part.image_url);
           const data = url.match(/^data:([^;]+);base64,(.+)$/i);
           if (data !== null) parts.push({ inlineData: { mimeType: data[1], data: data[2] } });
         }

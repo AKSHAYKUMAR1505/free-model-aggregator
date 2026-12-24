@@ -1,1157 +1,970 @@
+// The client wires and the three upstream wires (openai, anthropic, gemini), hubbed on the
+// OpenAI Chat Completions shape.
+//
+// Every client request is translated to a canonical Chat Completions body, the canonical body is
+// translated to the routed provider's wire, and the provider's answer is translated back through the
+// canonical shape into the client's wire — JSON or server-sent events, with tool calls, usage, stop
+// reasons, images and JSON mode preserved. Everything is a pure function of its arguments: no clock,
+// no randomness, so the same body and the same provider answer give the same bytes on a replay.
+
 import { isRecord } from './record.mjs';
+                                           
+
+/** One model the entry serves, as GET /v1/models lists it. */
+                              
+             
+                   
+                       
+ 
+
+/** A fixed epoch second for every listed model's `created`: nothing in the reply reads the clock. */
 const FIXED_OPENAI_CREATED = 1767225600;
+/** A fixed instant for every listed model's `created_at`: nothing in the reply reads the clock. */
 const FIXED_ANTHROPIC_CREATED_AT = '2026-01-01T00:00:00Z';
-export function openAIModelList(models) {
-    return {
-        object: 'list',
-        data: models.map((m)=>({
-                id: m.id,
-                object: 'model',
-                created: FIXED_OPENAI_CREATED,
-                owned_by: m.provider
-            }))
-    };
+
+function normalizeStopSequences(stop         )           {
+  if (typeof stop === 'string') return stop.length > 0 ? [stop] : [];
+  if (Array.isArray(stop)) return stop.filter((s)              => typeof s === 'string' && s.length > 0);
+  return [];
 }
-export function anthropicModelList(models) {
-    return {
-        data: models.map((m)=>({
-                type: 'model',
-                id: m.id,
-                display_name: m.display_name,
-                created_at: FIXED_ANTHROPIC_CREATED_AT
-            })),
-        has_more: false
-    };
+
+/** GET /v1/models on an OpenAI-shaped request: the models this entry serves, in OpenAI's list shape. */
+export function openAIModelList(models                        )       {
+  return {
+    object: 'list',
+    data: models.map((m) => ({ id: m.id, object: 'model', created: FIXED_OPENAI_CREATED, owned_by: m.provider })),
+  };
 }
-export function anthropicError(type, message) {
-    return {
-        type: 'error',
-        error: {
-            type,
-            message
-        }
-    };
+
+/** GET /v1/models on an Anthropic-shaped request (an x-api-key header): Anthropic's model list shape. */
+export function anthropicModelList(models                        )       {
+  return {
+    data: models.map((m) => ({ type: 'model', id: m.id, display_name: m.display_name, created_at: FIXED_ANTHROPIC_CREATED_AT })),
+    has_more: false,
+  };
 }
-export function openAIError(message, type, code) {
-    return {
-        error: {
-            message,
-            type,
-            code
-        }
-    };
+
+/** An error in Anthropic's shape (the Messages API's error envelope). */
+export function anthropicError(type        , message        )       {
+  return { type: 'error', error: { type, message } };
 }
-function textOf(content) {
-    if (typeof content === 'string') return content;
-    if (!Array.isArray(content)) return '';
-    return content.flatMap((b)=>isRecord(b) && b.type === 'text' && typeof b.text === 'string' ? [
-            b.text
-        ] : []).join('\n');
+
+/** An error in OpenAI's shape (Chat Completions). */
+export function openAIError(message        , type        , code               )       {
+  return { error: { message, type, code } };
 }
-function partOf(block) {
-    if (block.type === 'text' && typeof block.text === 'string') return {
-        type: 'text',
-        text: block.text
-    };
-    if (block.type === 'image' && isRecord(block.source)) {
-        const source = block.source;
-        if (source.type === 'base64' && typeof source.data === 'string') {
-            const media = typeof source.media_type === 'string' ? source.media_type : 'image/png';
-            return {
-                type: 'image_url',
-                image_url: {
-                    url: `data:${media};base64,${source.data}`
-                }
-            };
-        }
-        if (source.type === 'url' && typeof source.url === 'string') return {
-            type: 'image_url',
-            image_url: {
-                url: source.url
-            }
-        };
+
+/** The text of a string or of a block array's text blocks; '' when there is none. */
+function textOf(content         )         {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.flatMap((b) => (isRecord(b) && b.type === 'text' && typeof b.text === 'string' ? [b.text] : [])).join('\n');
+}
+
+/** One Anthropic content block as an OpenAI content part: text or an inline image; null for the rest. */
+function partOf(block      )              {
+  if (block.type === 'text' && typeof block.text === 'string') return { type: 'text', text: block.text };
+  if (block.type === 'image' && isRecord(block.source)) {
+    const source = block.source;
+    if (source.type === 'base64' && typeof source.data === 'string') {
+      const media = typeof source.media_type === 'string' ? source.media_type : 'image/png';
+      return { type: 'image_url', image_url: { url: `data:${media};base64,${source.data}` } };
     }
-    return null;
+    if (source.type === 'url' && typeof source.url === 'string') return { type: 'image_url', image_url: { url: source.url } };
+  }
+  return null;
 }
-function toolResultText(content) {
-    if (typeof content === 'string') return content;
-    if (Array.isArray(content)) {
-        if (content.some((block)=>isRecord(block) && block.type === 'image')) {
-            throw new Error('Cannot convert tool_result with an image: Chat Completions tool messages only support text.');
-        }
-        const text = textOf(content);
-        return text !== '' ? text : JSON.stringify(content);
+
+/** Chat Completions tool messages cannot carry image parts. */
+function toolResultText(content         )         {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    if (content.some((block) => isRecord(block) && block.type === 'image')) {
+      throw new Error('Cannot convert tool_result with an image: Chat Completions tool messages only support text.');
     }
-    return content === undefined ? '' : JSON.stringify(content);
+    const text = textOf(content);
+    return text !== '' ? text : JSON.stringify(content);
+  }
+  return content === undefined ? '' : JSON.stringify(content);
 }
-function argumentsOf(value) {
-    if (isRecord(value)) return value;
-    if (typeof value === 'string' && value.trim() !== '') {
-        try {
-            const parsed = JSON.parse(value);
-            if (isRecord(parsed)) return parsed;
-        } catch  {}
-    }
-    return {};
-}
-export function stopReasonOf(finish) {
-    if (finish === 'length') return 'max_tokens';
-    if (finish === 'tool_calls' || finish === 'function_call') return 'tool_use';
-    if (finish === 'content_filter') return 'refusal';
-    return 'end_turn';
-}
-export function finishReasonOf(stop) {
-    if (stop === 'max_tokens') return 'length';
-    if (stop === 'tool_use') return 'tool_calls';
-    if (stop === 'refusal') return 'content_filter';
-    return 'stop';
-}
-export function anthropicToOpenAI(body, model) {
-    const messages = [];
-    const system = textOf(body.system);
-    if (system !== '') messages.push({
-        role: 'system',
-        content: system
-    });
-    const source = Array.isArray(body.messages) ? body.messages : [];
-    for (const raw of source){
-        if (!isRecord(raw)) continue;
-        const assistant = raw.role === 'assistant';
-        const content = raw.content;
-        if (typeof content === 'string') {
-            messages.push({
-                role: assistant ? 'assistant' : 'user',
-                content
-            });
-            continue;
-        }
-        if (!Array.isArray(content)) continue;
-        if (assistant) {
-            const toolCalls = [];
-            for (const block of content){
-                if (!isRecord(block) || block.type !== 'tool_use') continue;
-                toolCalls.push({
-                    id: typeof block.id === 'string' ? block.id : '',
-                    type: 'function',
-                    function: {
-                        name: typeof block.name === 'string' ? block.name : '',
-                        arguments: JSON.stringify(isRecord(block.input) ? block.input : {})
-                    }
-                });
-            }
-            const text = textOf(content);
-            messages.push({
-                role: 'assistant',
-                content: text !== '' ? text : null,
-                ...toolCalls.length > 0 ? {
-                    tool_calls: toolCalls
-                } : {}
-            });
-            continue;
-        }
-        const parts = [];
-        for (const block of content){
-            if (!isRecord(block)) continue;
-            if (block.type === 'tool_result') {
-                messages.push({
-                    role: 'tool',
-                    tool_call_id: typeof block.tool_use_id === 'string' ? block.tool_use_id : '',
-                    content: toolResultText(block.content)
-                });
-                continue;
-            }
-            const part = partOf(block);
-            if (part !== null) parts.push(part);
-        }
-        if (parts.length > 0) messages.push({
-            role: 'user',
-            content: parts
-        });
-    }
-    const out = {
-        model,
-        messages
-    };
-    if (typeof body.max_tokens === 'number') out.max_tokens = body.max_tokens;
-    if (typeof body.temperature === 'number') out.temperature = body.temperature;
-    if (typeof body.top_p === 'number') out.top_p = body.top_p;
-    if (Array.isArray(body.stop_sequences) && body.stop_sequences.length > 0) out.stop = body.stop_sequences;
-    if (Array.isArray(body.tools)) {
-        const tools = body.tools.flatMap((raw)=>{
-            if (!isRecord(raw) || typeof raw.name !== 'string') return [];
-            return [
-                {
-                    type: 'function',
-                    function: {
-                        name: raw.name,
-                        description: typeof raw.description === 'string' ? raw.description : '',
-                        parameters: isRecord(raw.input_schema) ? raw.input_schema : {
-                            type: 'object',
-                            properties: {}
-                        }
-                    }
-                }
-            ];
-        });
-        if (tools.length > 0) out.tools = tools;
-    }
-    const choice = body.tool_choice;
-    if (isRecord(choice)) {
-        if (choice.type === 'auto') out.tool_choice = 'auto';
-        else if (choice.type === 'none') out.tool_choice = 'none';
-        else if (choice.type === 'any') out.tool_choice = 'required';
-        else if (choice.type === 'tool' && typeof choice.name === 'string') out.tool_choice = {
-            type: 'function',
-            function: {
-                name: choice.name
-            }
-        };
-        if (choice.disable_parallel_tool_use === true && choice.type !== 'none') out.parallel_tool_calls = false;
-    }
-    if (body.stream === true) {
-        out.stream = true;
-        out.stream_options = {
-            include_usage: true
-        };
-    }
-    return out;
-}
-function numberOrZero(value) {
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-}
-export function openAIToAnthropic(body, model) {
-    const choices = Array.isArray(body.choices) ? body.choices : [];
-    const choice = isRecord(choices[0]) ? choices[0] : {};
-    const message = isRecord(choice.message) ? choice.message : {};
-    const content = [];
-    const text = typeof message.content === 'string' ? message.content : textOf(message.content);
-    if (text !== '') content.push({
-        type: 'text',
-        text
-    });
-    const refusal = typeof message.refusal === 'string' && message.refusal.trim() !== '' ? message.refusal : null;
-    if (refusal !== null && refusal !== text) content.push({
-        type: 'text',
-        text: refusal
-    });
-    const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
-    for (const call of calls){
-        if (!isRecord(call) || !isRecord(call.function)) continue;
-        content.push({
-            type: 'tool_use',
-            id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
-            name: typeof call.function.name === 'string' ? call.function.name : '',
-            input: argumentsOf(call.function.arguments)
-        });
-    }
-    if (content.length === 0) content.push({
-        type: 'text',
-        text: ''
-    });
-    const usage = isRecord(body.usage) ? body.usage : {};
-    return {
-        id: `msg_${typeof body.id === 'string' ? body.id : 'aggregate'}`,
-        type: 'message',
-        role: 'assistant',
-        model,
-        content,
-        stop_reason: refusal !== null ? 'refusal' : stopReasonOf(choice.finish_reason),
-        stop_sequence: null,
-        usage: {
-            input_tokens: numberOrZero(usage.prompt_tokens),
-            output_tokens: numberOrZero(usage.completion_tokens)
-        }
-    };
-}
-export function openAIToAnthropicRequest(body, model) {
-    const systemParts = [];
-    const messages = [];
-    const source = Array.isArray(body.messages) ? body.messages : [];
-    for (const raw of source){
-        if (!isRecord(raw)) continue;
-        const role = raw.role === 'assistant' ? 'assistant' : raw.role === 'tool' ? 'tool' : raw.role === 'system' || raw.role === 'developer' ? 'system' : 'user';
-        const content = raw.content;
-        const text = typeof content === 'string' ? content : textOf(content);
-        if (role === 'system') {
-            if (text !== '') systemParts.push(text);
-            continue;
-        }
-        if (role === 'tool') {
-            messages.push({
-                role: 'user',
-                content: [
-                    {
-                        type: 'tool_result',
-                        tool_use_id: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : 'toolu_unknown',
-                        content: text
-                    }
-                ]
-            });
-            continue;
-        }
-        if (role === 'assistant' && Array.isArray(raw.tool_calls) && raw.tool_calls.length > 0) {
-            const blocks = [];
-            if (text !== '') blocks.push({
-                type: 'text',
-                text
-            });
-            for (const call of raw.tool_calls){
-                if (!isRecord(call) || !isRecord(call.function)) continue;
-                blocks.push({
-                    type: 'tool_use',
-                    id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
-                    name: typeof call.function.name === 'string' ? call.function.name : '',
-                    input: argumentsOf(call.function.arguments)
-                });
-            }
-            messages.push({
-                role: 'assistant',
-                content: blocks
-            });
-            continue;
-        }
-        if (Array.isArray(content)) {
-            const blocks = [];
-            for (const part of content){
-                if (!isRecord(part)) continue;
-                if (part.type === 'text' && typeof part.text === 'string') {
-                    blocks.push({
-                        type: 'text',
-                        text: part.text
-                    });
-                    continue;
-                }
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
-                    const data = url.match(/^data:([^;]+);base64,(.+)$/);
-                    if (data !== null) {
-                        blocks.push({
-                            type: 'image',
-                            source: {
-                                type: 'base64',
-                                media_type: data[1],
-                                data: data[2]
-                            }
-                        });
-                    } else if (url !== '') {
-                        blocks.push({
-                            type: 'image',
-                            source: {
-                                type: 'url',
-                                url
-                            }
-                        });
-                    }
-                }
-            }
-            if (blocks.length > 0) messages.push({
-                role,
-                content: blocks
-            });
-            continue;
-        }
-        messages.push({
-            role,
-            content: text
-        });
-    }
-    const out = {
-        model,
-        max_tokens: typeof body.max_tokens === 'number' && Number.isFinite(body.max_tokens) ? body.max_tokens : 8192,
-        messages
-    };
-    if (systemParts.length > 0) out.system = systemParts.join('\n');
-    if (typeof body.temperature === 'number') out.temperature = body.temperature;
-    if (typeof body.top_p === 'number') out.top_p = body.top_p;
-    if (typeof body.stop === 'string') out.stop_sequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) out.stop_sequences = body.stop;
-    if (Array.isArray(body.tools)) {
-        const tools = body.tools.flatMap((raw)=>{
-            if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
-            return [
-                {
-                    name: raw.function.name,
-                    description: typeof raw.function.description === 'string' ? raw.function.description : '',
-                    input_schema: isRecord(raw.function.parameters) ? raw.function.parameters : {
-                        type: 'object',
-                        properties: {}
-                    }
-                }
-            ];
-        });
-        if (tools.length > 0) out.tools = tools;
-    }
-    const choice = body.tool_choice;
-    const disableParallel = body.parallel_tool_calls === false;
-    if (choice === 'required') out.tool_choice = disableParallel ? {
-        type: 'any',
-        disable_parallel_tool_use: true
-    } : {
-        type: 'any'
-    };
-    else if (choice === 'none') out.tool_choice = {
-        type: 'none'
-    };
-    else if (isRecord(choice) && choice.type === 'function' && typeof choice.function?.name === 'string') {
-        out.tool_choice = disableParallel ? {
-            type: 'tool',
-            name: choice.function.name,
-            disable_parallel_tool_use: true
-        } : {
-            type: 'tool',
-            name: choice.function.name
-        };
-    } else if (choice === 'auto' && disableParallel) {
-        out.tool_choice = {
-            type: 'auto',
-            disable_parallel_tool_use: true
-        };
-    } else if (choice === undefined && disableParallel && Array.isArray(out.tools) && out.tools.length > 0) {
-        out.tool_choice = {
-            type: 'auto',
-            disable_parallel_tool_use: true
-        };
-    }
-    if (body.stream === true) out.stream = true;
-    return out;
-}
-export function anthropicToOpenAIResponse(body, model) {
-    const content = [];
-    const calls = [];
-    const blocks = Array.isArray(body.content) ? body.content : [];
-    let text = '';
-    for (const block of blocks){
-        if (!isRecord(block)) continue;
-        if (block.type === 'text' && typeof block.text === 'string') text += block.text;
-        if (block.type === 'tool_use') {
-            const id = typeof block.id === 'string' ? block.id : 'toolu_unknown';
-            calls.push({
-                id,
-                type: 'function',
-                function: {
-                    name: typeof block.name === 'string' ? block.name : '',
-                    arguments: JSON.stringify(isRecord(block.input) ? block.input : {})
-                }
-            });
-        }
-    }
-    if (text !== '') content.push({
-        type: 'text',
-        text
-    });
-    if (calls.length > 0) content.push({
-        type: 'text',
-        text: ''
-    });
-    const usage = isRecord(body.usage) ? body.usage : {};
-    return {
-        id: `chatcmpl-${typeof body.id === 'string' ? body.id : 'aggregate'}`,
-        object: 'chat.completion',
-        created: 1767225600,
-        model,
-        choices: [
-            {
-                index: 0,
-                message: {
-                    role: 'assistant',
-                    content: text,
-                    ...calls.length > 0 ? {
-                        tool_calls: calls
-                    } : {}
-                },
-                finish_reason: finishReasonOf(body.stop_reason)
-            }
-        ],
-        usage: {
-            prompt_tokens: numberOrZero(usage.input_tokens),
-            completion_tokens: numberOrZero(usage.output_tokens),
-            total_tokens: numberOrZero(usage.input_tokens) + numberOrZero(usage.output_tokens)
-        }
-    };
-}
-function openAIChunk(model, delta, finish, usage) {
-    const chunk = {
-        id: `chatcmpl_${model}`,
-        object: 'chat.completion.chunk',
-        created: 1767225600,
-        model,
-        choices: [
-            {
-                index: 0,
-                delta,
-                finish_reason: finish
-            }
-        ]
-    };
-    if (usage !== null) chunk.usage = usage;
-    return chunk;
-}
-function sseDecoder() {
-    const decoder = new TextDecoder();
-    let afterCR = false;
-    return (chunk)=>{
-        let text = decoder.decode(chunk, {
-            stream: chunk !== undefined
-        });
-        if (!text) return '';
-        if (afterCR && text.startsWith('\n')) text = text.slice(1);
-        afterCR = text.endsWith('\r');
-        return text.replace(/\r\n?/g, '\n');
-    };
-}
-export async function* anthropicSSEToOpenAI(upstream, model) {
-    const reader = upstream.getReader();
-    const decode = sseDecoder();
-    let buffer = '';
-    const toolIndexes = new Map();
-    let nextToolIndex = 0;
-    let started = false;
-    const usage = {
-        prompt_tokens: 0,
-        completion_tokens: 0
-    };
-    let finish = null;
-    let doneSent = false;
-    const first = ()=>{
-        if (started) return '';
-        started = true;
-        return sseEvent(null, openAIChunk(model, {
-            role: 'assistant',
-            content: ''
-        }, null, null));
-    };
-    const finishText = ()=>{
-        if (finish === null || doneSent) return '';
-        doneSent = true;
-        const parts = [];
-        parts.push(sseEvent(null, openAIChunk(model, {}, finish, {
-            prompt_tokens: numberOrZero(usage.prompt_tokens),
-            completion_tokens: numberOrZero(usage.completion_tokens)
-        })));
-        parts.push('data: [DONE]\n\n');
-        return parts.join('');
-    };
+
+/** A tool call's arguments as an object: the provider's JSON string, or {} when it is not one. */
+function argumentsOf(value         )       {
+  if (isRecord(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
     try {
-        for(;;){
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decode(value);
-            let at = buffer.indexOf('\n\n');
-            while(at !== -1){
-                const frame = buffer.slice(0, at);
-                buffer = buffer.slice(at + 2);
-                let payload = null;
-                let eventName = '';
-                for (const line of frame.split('\n')){
-                    const trimmed = line.trim();
-                    if (trimmed.startsWith('event:')) eventName = trimmed.slice(6).trim();
-                    else if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
-                }
-                if (payload === null || payload === '') {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                let body;
-                try {
-                    body = JSON.parse(payload);
-                } catch  {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                if (!isRecord(body)) {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                let out = '';
-                const blockIndex = typeof body.index === 'number' ? body.index : undefined;
-                if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
-                    usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
-                }
-                if (body.type === 'content_block_delta' && isRecord(body.delta)) {
-                    if (body.delta.type === 'text_delta' && typeof body.delta.text === 'string' && body.delta.text !== '') {
-                        out += first() + sseEvent(null, openAIChunk(model, {
-                            content: body.delta.text
-                        }, null, null));
-                    }
-                    if (body.delta.type === 'input_json_delta' && typeof body.delta.partial_json === 'string' && body.delta.partial_json !== '') {
-                        const index = blockIndex === undefined ? toolIndexes.size === 1 ? toolIndexes.values().next().value : undefined : toolIndexes.get(blockIndex);
-                        if (index !== undefined) {
-                            out += first() + sseEvent(null, openAIChunk(model, {
-                                tool_calls: [
-                                    {
-                                        index,
-                                        function: {
-                                            arguments: body.delta.partial_json
-                                        }
-                                    }
-                                ]
-                            }, null, null));
-                        }
-                    }
-                }
-                if (body.type === 'content_block_start' && isRecord(body.content_block) && body.content_block.type === 'tool_use') {
-                    const index = nextToolIndex++;
-                    toolIndexes.set(blockIndex, index);
-                    out += first() + sseEvent(null, openAIChunk(model, {
-                        tool_calls: [
-                            {
-                                index,
-                                id: typeof body.content_block.id === 'string' ? body.content_block.id : `toolu_${index}`,
-                                type: 'function',
-                                function: {
-                                    name: typeof body.content_block.name === 'string' ? body.content_block.name : '',
-                                    arguments: ''
-                                }
-                            }
-                        ]
-                    }, null, null));
-                }
-                if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
-                if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
-                    finish = finishReasonOf(body.delta.stop_reason);
-                    if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);
-                }
-                if (out !== '') yield out;
-                at = buffer.indexOf('\n\n');
-            }
-        }
-    } finally{
-        reader.releaseLock();
+      const parsed          = JSON.parse(value);
+      if (isRecord(parsed)) return parsed;
+    } catch {
+      // Not JSON: an empty input.
     }
-    const tail = finishText();
-    if (tail !== '') yield tail;
+  }
+  return {};
 }
-export function openAIToGeminiRequest(body, model) {
-    const systemParts = [];
-    const contents = [];
-    const functionNames = new Map();
-    const source = Array.isArray(body.messages) ? body.messages : [];
-    for (const raw of source){
-        if (!isRecord(raw)) continue;
-        const role = raw.role === 'assistant' ? 'model' : raw.role === 'tool' ? 'tool' : raw.role === 'system' || raw.role === 'developer' ? 'system' : 'user';
-        const parts = [];
-        const content = raw.content;
-        const text = typeof content === 'string' ? content : textOf(content);
-        if (role === 'system') {
-            if (text !== '') systemParts.push({
-                text
-            });
-            continue;
-        }
-        if (role === 'tool') {
-            const id = raw.tool_call_id;
-            const name = typeof id === 'string' ? functionNames.get(id) ?? id : 'tool';
-            parts.push({
-                functionResponse: {
-                    name,
-                    response: {
-                        result: text
-                    }
-                }
-            });
-            contents.push({
-                role: 'user',
-                parts
-            });
-            continue;
-        }
-        if (role === 'model' && Array.isArray(raw.tool_calls) && raw.tool_calls.length > 0) {
-            if (text !== '') parts.push({
-                text
-            });
-            for (const call of raw.tool_calls){
-                if (!isRecord(call) || !isRecord(call.function)) continue;
-                const name = typeof call.function.name === 'string' ? call.function.name : '';
-                if (typeof call.id === 'string' && name) functionNames.set(call.id, name);
-                parts.push({
-                    functionCall: {
-                        name,
-                        args: argumentsOf(call.function.arguments)
-                    }
-                });
-            }
-            contents.push({
-                role: 'model',
-                parts
-            });
-            continue;
-        }
-        if (Array.isArray(content)) {
-            for (const part of content){
-                if (!isRecord(part)) continue;
-                if (part.type === 'text' && typeof part.text === 'string') parts.push({
-                    text: part.text
-                });
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
-                    const data = url.match(/^data:([^;]+);base64,(.+)$/);
-                    if (data !== null) parts.push({
-                        inlineData: {
-                            mimeType: data[1],
-                            data: data[2]
-                        }
-                    });
-                }
-            }
-        } else if (text !== '') {
-            parts.push({
-                text
-            });
-        }
-        if (parts.length > 0) contents.push({
-            role,
-            parts
+
+/** OpenAI's finish_reason as Anthropic's stop_reason. */
+export function stopReasonOf(finish         )         {
+  if (finish === 'length') return 'max_tokens';
+  if (finish === 'tool_calls' || finish === 'function_call') return 'tool_use';
+  if (finish === 'content_filter') return 'refusal';
+  return 'end_turn';
+}
+
+/** Anthropic's stop_reason as OpenAI's finish_reason. */
+export function finishReasonOf(stop         )         {
+  if (stop === 'max_tokens') return 'length';
+  if (stop === 'tool_use') return 'tool_calls';
+  if (stop === 'refusal') return 'content_filter';
+  return 'stop';
+}
+
+/**
+ * An Anthropic Messages request as an OpenAI Chat Completions request that names `model`: the system
+ * prompt becomes a system message, image blocks become image_url data URLs, tool_use blocks become
+ * tool_calls, tool_result blocks become tool messages, tools and tool_choice are rewritten, and the
+ * output cap, temperature, top_p, stop sequences and streaming pass through.
+ */
+export function anthropicToOpenAI(body      , model        )       {
+  const messages         = [];
+  const system = textOf(body.system);
+  if (system !== '') messages.push({ role: 'system', content: system });
+  const source = Array.isArray(body.messages) ? body.messages : [];
+  for (const raw of source) {
+    if (!isRecord(raw)) continue;
+    const assistant = raw.role === 'assistant';
+    const content = raw.content;
+    if (typeof content === 'string') {
+      messages.push({ role: assistant ? 'assistant' : 'user', content });
+      continue;
+    }
+    if (!Array.isArray(content)) continue;
+    if (assistant) {
+      const toolCalls         = [];
+      for (const block of content) {
+        if (!isRecord(block) || block.type !== 'tool_use') continue;
+        toolCalls.push({
+          id: typeof block.id === 'string' ? block.id : '',
+          type: 'function',
+          function: {
+            name: typeof block.name === 'string' ? block.name : '',
+            arguments: JSON.stringify(isRecord(block.input) ? block.input : {}),
+          },
         });
+      }
+      const text = textOf(content);
+      messages.push({
+        role: 'assistant',
+        content: text !== '' ? text : null,
+        ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+      });
+      continue;
     }
-    const out = {
-        contents
-    };
-    if (systemParts.length > 0) out.systemInstruction = {
-        parts: systemParts
-    };
-    const generationConfig = {};
-    if (typeof body.n === 'number' && Number.isInteger(body.n) && body.n > 0) generationConfig.candidateCount = body.n;
-    if (typeof body.max_tokens === 'number') generationConfig.maxOutputTokens = body.max_tokens;
-    if (typeof body.temperature === 'number') generationConfig.temperature = body.temperature;
-    if (typeof body.top_p === 'number') generationConfig.topP = body.top_p;
-    if (typeof body.seed === 'number') generationConfig.seed = body.seed;
-    if (typeof body.frequency_penalty === 'number') generationConfig.frequencyPenalty = body.frequency_penalty;
-    if (typeof body.presence_penalty === 'number') generationConfig.presencePenalty = body.presence_penalty;
-    if (typeof body.stop === 'string') generationConfig.stopSequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) generationConfig.stopSequences = body.stop;
-    const format = isRecord(body.response_format) ? body.response_format.type : undefined;
-    if (format === 'json_object' || format === 'json_schema' || body.json === true) generationConfig.responseMimeType = 'application/json';
-    if (Object.keys(generationConfig).length > 0) out.generationConfig = generationConfig;
-    if (Array.isArray(body.tools)) {
-        const declarations = body.tools.flatMap((raw)=>{
-            if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
-            return [
-                {
-                    name: raw.function.name,
-                    description: typeof raw.function.description === 'string' ? raw.function.description : '',
-                    parameters: isRecord(raw.function.parameters) ? raw.function.parameters : {
-                        type: 'object',
-                        properties: {}
-                    }
-                }
-            ];
+    const parts         = [];
+    for (const block of content) {
+      if (!isRecord(block)) continue;
+      if (block.type === 'tool_result') {
+        messages.push({
+          role: 'tool',
+          tool_call_id: typeof block.tool_use_id === 'string' ? block.tool_use_id : '',
+          content: toolResultText(block.content),
         });
-        if (declarations.length > 0) out.tools = [
-            {
-                functionDeclarations: declarations
-            }
-        ];
+        continue;
+      }
+      const part = partOf(block);
+      if (part !== null) parts.push(part);
     }
-    return out;
+    if (parts.length > 0) messages.push({ role: 'user', content: parts });
+  }
+
+  const out       = { model, messages };
+  if (typeof body.max_tokens === 'number') out.max_tokens = body.max_tokens;
+  if (typeof body.temperature === 'number') out.temperature = body.temperature;
+  if (typeof body.top_p === 'number') out.top_p = body.top_p;
+  if (Array.isArray(body.stop_sequences) && body.stop_sequences.length > 0) out.stop = body.stop_sequences;
+  if (Array.isArray(body.tools)) {
+    const tools = body.tools.flatMap((raw) => {
+      if (!isRecord(raw) || typeof raw.name !== 'string') return [];
+      return [
+        {
+          type: 'function',
+          function: {
+            name: raw.name,
+            description: typeof raw.description === 'string' ? raw.description : '',
+            parameters: isRecord(raw.input_schema) ? raw.input_schema : { type: 'object', properties: {} },
+          },
+        },
+      ];
+    });
+    if (tools.length > 0) out.tools = tools;
+  }
+  const choice = body.tool_choice;
+  if (isRecord(choice)) {
+    if (choice.type === 'auto') out.tool_choice = 'auto';
+    else if (choice.type === 'none') out.tool_choice = 'none';
+    else if (choice.type === 'any') out.tool_choice = 'required';
+    else if (choice.type === 'tool' && typeof choice.name === 'string') out.tool_choice = { type: 'function', function: { name: choice.name } };
+    if (choice.disable_parallel_tool_use === true && choice.type !== 'none') out.parallel_tool_calls = false;
+  }
+  if (body.stream === true) {
+    out.stream = true;
+    out.stream_options = { include_usage: true };
+  }
+  return out;
 }
-function geminiPromptBlocked(feedback) {
-    const reason = isRecord(feedback) ? feedback.blockReason : undefined;
-    return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
+
+function numberOrZero(value         )         {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
-function geminiFinishReasonOf(reason, hasCalls) {
-    if (hasCalls && reason === 'STOP') return 'tool_calls';
-    if (reason === 'MAX_TOKENS') return 'length';
-    if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
-    return 'stop';
+
+/** A Chat Completions answer as an Anthropic Messages object. */
+export function openAIToAnthropic(body      , model        )       {
+  const choices = Array.isArray(body.choices) ? body.choices : [];
+  const choice = isRecord(choices[0]) ? choices[0] : {};
+  const message = isRecord(choice.message) ? choice.message : {};
+  const content         = [];
+  const text = typeof message.content === 'string' ? message.content : textOf(message.content);
+  if (text !== '') content.push({ type: 'text', text });
+  const refusal = typeof message.refusal === 'string' && message.refusal.trim() !== '' ? message.refusal : null;
+  if (refusal !== null && refusal !== text) content.push({ type: 'text', text: refusal });
+  const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  for (const call of calls) {
+    if (!isRecord(call) || !isRecord(call.function)) continue;
+    content.push({
+      type: 'tool_use',
+      id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
+      name: typeof call.function.name === 'string' ? call.function.name : '',
+      input: argumentsOf(call.function.arguments),
+    });
+  }
+  if (content.length === 0) content.push({ type: 'text', text: '' });
+  const usage = isRecord(body.usage) ? body.usage : {};
+  return {
+    id: `msg_${typeof body.id === 'string' ? body.id : 'aggregate'}`,
+    type: 'message',
+    role: 'assistant',
+    model,
+    content,
+    stop_reason: refusal !== null ? 'refusal' : stopReasonOf(choice.finish_reason),
+    stop_sequence: null,
+    usage: { input_tokens: numberOrZero(usage.prompt_tokens), output_tokens: numberOrZero(usage.completion_tokens) },
+  };
 }
-export function geminiToOpenAIResponse(body, model) {
-    const candidates = Array.isArray(body.candidates) ? body.candidates : [];
-    const candidate = isRecord(candidates[0]) ? candidates[0] : {};
-    const geminiContent = isRecord(candidate.content) ? candidate.content : {};
-    const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-    let text = '';
-    const calls = [];
-    const usedIds = new Set();
-    let callIndex = 0;
-    for (const part of parts){
+
+// ---------------------------------------------------------------------------
+// canonical -> anthropic upstream (a provider on the anthropic wire)
+// ---------------------------------------------------------------------------
+
+/** A canonical (Chat Completions) request as an Anthropic Messages request that names `model`. */
+export function openAIToAnthropicRequest(body      , model        )       {
+  const systemParts           = [];
+  const messages         = [];
+  const source = Array.isArray(body.messages) ? body.messages : [];
+  for (const raw of source) {
+    if (!isRecord(raw)) continue;
+    const role = raw.role === 'assistant' ? 'assistant' : raw.role === 'tool' ? 'tool' : (raw.role === 'system' || raw.role === 'developer') ? 'system' : 'user';
+    const content = raw.content;
+    const text = typeof content === 'string' ? content : textOf(content);
+    if (role === 'system') {
+      if (text !== '') systemParts.push(text);
+      continue;
+    }
+    if (role === 'tool') {
+      messages.push({
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : 'toolu_unknown',
+            content: text,
+          },
+        ],
+      });
+      continue;
+    }
+    if (role === 'assistant' && Array.isArray(raw.tool_calls) && raw.tool_calls.length > 0) {
+      const blocks         = [];
+      if (text !== '') blocks.push({ type: 'text', text });
+      for (const call of raw.tool_calls) {
+        if (!isRecord(call) || !isRecord(call.function)) continue;
+        blocks.push({
+          type: 'tool_use',
+          id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
+          name: typeof call.function.name === 'string' ? call.function.name : '',
+          input: argumentsOf(call.function.arguments),
+        });
+      }
+      messages.push({ role: 'assistant', content: blocks });
+      continue;
+    }
+    if (Array.isArray(content)) {
+      const blocks         = [];
+      for (const part of content) {
         if (!isRecord(part)) continue;
-        if (typeof part.text === 'string') text += part.text;
-        if (isRecord(part.functionCall)) {
+        if (part.type === 'text' && typeof part.text === 'string') {
+          blocks.push({ type: 'text', text: part.text });
+          continue;
+        }
+        if (part.type === 'image_url' && isRecord(part.image_url)) {
+          const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+          const data = url.match(/^data:([^;]+);base64,(.+)$/);
+          if (data !== null) {
+            blocks.push({ type: 'image', source: { type: 'base64', media_type: data[1], data: data[2] } });
+          } else if (url !== '') {
+            blocks.push({ type: 'image', source: { type: 'url', url } });
+          }
+        }
+      }
+      if (blocks.length > 0) messages.push({ role, content: blocks });
+      continue;
+    }
+    messages.push({ role, content: text });
+  }
+  const out       = {
+    model,
+    max_tokens: typeof body.max_tokens === 'number' && Number.isFinite(body.max_tokens) ? body.max_tokens : 8192,
+    messages,
+  };
+  if (systemParts.length > 0) out.system = systemParts.join('\n');
+  if (typeof body.temperature === 'number') out.temperature = body.temperature;
+  if (typeof body.top_p === 'number') out.top_p = body.top_p;
+  const stopSequences = normalizeStopSequences(body.stop);
+  if (stopSequences.length > 0) out.stop_sequences = stopSequences;
+  if (Array.isArray(body.tools)) {
+    const tools = body.tools.flatMap((raw) => {
+      if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
+      return [
+        {
+          name: raw.function.name,
+          description: typeof raw.function.description === 'string' ? raw.function.description : '',
+          input_schema: isRecord(raw.function.parameters) ? raw.function.parameters : { type: 'object', properties: {} },
+        },
+      ];
+    });
+    if (tools.length > 0) out.tools = tools;
+  }
+  const choice = body.tool_choice;
+  const disableParallel = body.parallel_tool_calls === false;
+  if (choice === 'required') out.tool_choice = disableParallel ? { type: 'any', disable_parallel_tool_use: true } : { type: 'any' };
+  else if (choice === 'none') out.tool_choice = { type: 'none' };
+  else if (isRecord(choice) && choice.type === 'function' && typeof choice.function?.name === 'string') {
+    out.tool_choice = disableParallel
+      ? { type: 'tool', name: choice.function.name, disable_parallel_tool_use: true }
+      : { type: 'tool', name: choice.function.name };
+  } else if (choice === 'auto' && disableParallel) {
+    out.tool_choice = { type: 'auto', disable_parallel_tool_use: true };
+  } else if (choice === undefined && disableParallel && Array.isArray(out.tools) && out.tools.length > 0) {
+    out.tool_choice = { type: 'auto', disable_parallel_tool_use: true };
+  }
+  if (body.stream === true) out.stream = true;
+  return out;
+}
+
+/** An Anthropic Messages answer as a canonical Chat Completions answer. */
+export function anthropicToOpenAIResponse(body      , model        )       {
+  const content         = [];
+  const calls         = [];
+  const blocks = Array.isArray(body.content) ? body.content : [];
+  let text = '';
+  for (const block of blocks) {
+    if (!isRecord(block)) continue;
+    if (block.type === 'text' && typeof block.text === 'string') text += block.text;
+    if (block.type === 'tool_use') {
+      const id = typeof block.id === 'string' ? block.id : 'toolu_unknown';
+      calls.push({
+        id,
+        type: 'function',
+        function: { name: typeof block.name === 'string' ? block.name : '', arguments: JSON.stringify(isRecord(block.input) ? block.input : {}) },
+      });
+    }
+  }
+  if (text !== '') content.push({ type: 'text', text });
+  if (calls.length > 0) content.push({ type: 'text', text: '' });
+  const usage = isRecord(body.usage) ? body.usage : {};
+  return {
+    id: `chatcmpl-${typeof body.id === 'string' ? body.id : 'aggregate'}`,
+    object: 'chat.completion',
+    created: 1767225600,
+    model,
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content: text, ...(calls.length > 0 ? { tool_calls: calls } : {}) },
+        finish_reason: finishReasonOf(body.stop_reason),
+      },
+    ],
+    usage: { prompt_tokens: numberOrZero(usage.input_tokens), completion_tokens: numberOrZero(usage.output_tokens), total_tokens: numberOrZero(usage.input_tokens) + numberOrZero(usage.output_tokens) },
+  };
+}
+
+/** Canonical SSE chunk for one assistant text delta. */
+function openAIChunk(model        , delta      , finish               , usage             )       {
+  const chunk       = {
+    id: `chatcmpl_${model}`,
+    object: 'chat.completion.chunk',
+    created: 1767225600,
+    model,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  };
+  if (usage !== null) chunk.usage = usage;
+  return chunk;
+}
+
+// CR already ends a line. Suppress a following LF even if it arrives in a
+// later read. An empty decode (e.g. partial UTF-8) must not clear that state.
+function sseDecoder()                                 {
+  const decoder = new TextDecoder();
+  let afterCR = false;
+  return (chunk) => {
+    let text = decoder.decode(chunk, { stream: chunk !== undefined });
+    if (!text) return '';
+    if (afterCR && text.startsWith('\n')) text = text.slice(1);
+    afterCR = text.endsWith('\r');
+    return text.replace(/\r\n?/g, '\n');
+  };
+}
+
+/**
+ * An Anthropic Messages SSE stream as canonical Chat Completions SSE text (terminated by [DONE]),
+ * with the usage chunk OpenAI's stream_options.include_usage adds at the end.
+ */
+export async function* anthropicSSEToOpenAI(upstream                            , model        )                         {
+  const reader = upstream.getReader();
+  const decode = sseDecoder();
+  let buffer = '';
+  // Anthropic counts every content block. Chat Completions counts only tools.
+  const toolIndexes = new Map                            ();
+  let nextToolIndex = 0;
+  let started = false;
+  const usage       = { prompt_tokens: 0, completion_tokens: 0 };
+  let finish                = null;
+  let doneSent = false;
+
+  const first = ()         => {
+    if (started) return '';
+    started = true;
+    return sseEvent(null, openAIChunk(model, { role: 'assistant', content: '' }, null, null));
+  };
+  const finishText = ()         => {
+    if (finish === null || doneSent) return '';
+    doneSent = true;
+    const parts           = [];
+    parts.push(sseEvent(null, openAIChunk(model, {}, finish, { prompt_tokens: numberOrZero(usage.prompt_tokens), completion_tokens: numberOrZero(usage.completion_tokens) })));
+    parts.push('data: [DONE]\n\n');
+    return parts.join('');
+  };
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decode(value);
+      let at = buffer.indexOf('\n\n');
+      while (at !== -1) {
+        const frame = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        let payload                = null;
+        let eventName = '';
+        for (const line of frame.split('\n')) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('event:')) eventName = trimmed.slice(6).trim();
+          else if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
+        }
+        if (payload === null || payload === '') {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        let body         ;
+        try {
+          body = JSON.parse(payload);
+        } catch {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        if (!isRecord(body)) {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        let out = '';
+        const blockIndex = typeof body.index === 'number' ? body.index : undefined;
+        if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
+          usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
+        }
+        if (body.type === 'content_block_delta' && isRecord(body.delta)) {
+          if (body.delta.type === 'text_delta' && typeof body.delta.text === 'string' && body.delta.text !== '') {
+            out += first() + sseEvent(null, openAIChunk(model, { content: body.delta.text }, null, null));
+          }
+          if (body.delta.type === 'input_json_delta' && typeof body.delta.partial_json === 'string' && body.delta.partial_json !== '') {
+            // An unindexed fragment can only be attributed to a single active tool.
+            const index = blockIndex === undefined
+              ? (toolIndexes.size === 1 ? toolIndexes.values().next().value : undefined)
+              : toolIndexes.get(blockIndex);
+            if (index !== undefined) {
+              out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index, function: { arguments: body.delta.partial_json } }] }, null, null));
+            }
+          }
+        }
+        if (body.type === 'content_block_start' && isRecord(body.content_block) && body.content_block.type === 'tool_use') {
+          const index = nextToolIndex++;
+          toolIndexes.set(blockIndex, index);
+          out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index, id: typeof body.content_block.id === 'string' ? body.content_block.id : `toolu_${index}`, type: 'function', function: { name: typeof body.content_block.name === 'string' ? body.content_block.name : '', arguments: '' } }] }, null, null));
+        }
+        if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
+        if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
+          finish = finishReasonOf(body.delta.stop_reason);
+          if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);
+        }
+        if (out !== '') yield out;
+        at = buffer.indexOf('\n\n');
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const tail = finishText();
+  if (tail !== '') yield tail;
+}
+
+// ---------------------------------------------------------------------------
+// canonical <-> gemini upstream (a provider on the gemini wire)
+// ---------------------------------------------------------------------------
+
+/** A canonical (Chat Completions) request as a Gemini generateContent body. */
+export function openAIToGeminiRequest(body      , model        )       {
+  const systemParts           = [];
+  const contents         = [];
+  const functionNames = new Map                ();
+  const source = Array.isArray(body.messages) ? body.messages : [];
+  for (const raw of source) {
+    if (!isRecord(raw)) continue;
+    const role = raw.role === 'assistant' ? 'model' : raw.role === 'tool' ? 'tool' : (raw.role === 'system' || raw.role === 'developer') ? 'system' : 'user';
+    const parts         = [];
+    const content = raw.content;
+    const text = typeof content === 'string' ? content : textOf(content);
+    if (role === 'system') {
+      if (text !== '') systemParts.push({ text });
+      continue;
+    }
+    if (role === 'tool') {
+      const id = raw.tool_call_id;
+      const name = typeof id === 'string' ? functionNames.get(id) ?? id : 'tool';
+      parts.push({ functionResponse: { name, response: { result: text } } });
+      contents.push({ role: 'user', parts });
+      continue;
+    }
+    if (role === 'model' && Array.isArray(raw.tool_calls) && raw.tool_calls.length > 0) {
+      if (text !== '') parts.push({ text });
+      for (const call of raw.tool_calls) {
+        if (!isRecord(call) || !isRecord(call.function)) continue;
+        const name = typeof call.function.name === 'string' ? call.function.name : '';
+        if (typeof call.id === 'string' && name) functionNames.set(call.id, name);
+        parts.push({ functionCall: { name, args: argumentsOf(call.function.arguments) } });
+      }
+      contents.push({ role: 'model', parts });
+      continue;
+    }
+    if (Array.isArray(content)) {
+      for (const part of content) {
+        if (!isRecord(part)) continue;
+        if (part.type === 'text' && typeof part.text === 'string') parts.push({ text: part.text });
+        if (part.type === 'image_url' && isRecord(part.image_url)) {
+          const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+          const data = url.match(/^data:([^;]+);base64,(.+)$/);
+          if (data !== null) parts.push({ inlineData: { mimeType: data[1], data: data[2] } });
+        }
+      }
+    } else if (text !== '') {
+      parts.push({ text });
+    }
+    if (parts.length > 0) contents.push({ role, parts });
+  }
+  const out       = { contents };
+  if (systemParts.length > 0) out.systemInstruction = { parts: systemParts };
+  const generationConfig       = {};
+  if (typeof body.n === 'number' && Number.isInteger(body.n) && body.n > 0) generationConfig.candidateCount = body.n;
+  if (typeof body.max_tokens === 'number') generationConfig.maxOutputTokens = body.max_tokens;
+  if (typeof body.temperature === 'number') generationConfig.temperature = body.temperature;
+  if (typeof body.top_p === 'number') generationConfig.topP = body.top_p;
+  if (typeof body.seed === 'number') generationConfig.seed = body.seed;
+  if (typeof body.frequency_penalty === 'number') generationConfig.frequencyPenalty = body.frequency_penalty;
+  if (typeof body.presence_penalty === 'number') generationConfig.presencePenalty = body.presence_penalty;
+  const stopSequences = normalizeStopSequences(body.stop);
+  if (stopSequences.length > 0) generationConfig.stopSequences = stopSequences;
+  const format = isRecord(body.response_format) ? body.response_format.type : undefined;
+  if (format === 'json_object' || format === 'json_schema' || body.json === true) generationConfig.responseMimeType = 'application/json';
+  if (Object.keys(generationConfig).length > 0) out.generationConfig = generationConfig;
+  if (Array.isArray(body.tools)) {
+    const declarations = body.tools.flatMap((raw) => {
+      if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
+      return [
+        {
+          name: raw.function.name,
+          description: typeof raw.function.description === 'string' ? raw.function.description : '',
+          parameters: isRecord(raw.function.parameters) ? raw.function.parameters : { type: 'object', properties: {} },
+        },
+      ];
+    });
+    if (declarations.length > 0) out.tools = [{ functionDeclarations: declarations }];
+  }
+  return out;
+}
+
+// A blocked prompt has no candidate to carry a finishReason.
+function geminiPromptBlocked(feedback         )          {
+  const reason = isRecord(feedback) ? feedback.blockReason : undefined;
+  return typeof reason === 'string' && reason.trim() !== '' && reason !== 'BLOCK_REASON_UNSPECIFIED';
+}
+
+// Gemini reports STOP for a function call as well; OpenAI clients expect tool_calls there.
+function geminiFinishReasonOf(reason         , hasCalls         )         {
+  if (hasCalls && reason === 'STOP') return 'tool_calls';
+  if (reason === 'MAX_TOKENS') return 'length';
+  if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
+  return 'stop';
+}
+
+/** A Gemini generateContent answer as a canonical Chat Completions answer. */
+export function geminiToOpenAIResponse(body      , model        )       {
+  const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+  const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+  const geminiContent = isRecord(candidate.content) ? candidate.content : {};
+  const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
+  let text = '';
+  const calls         = [];
+  const usedIds = new Set        ();
+  let callIndex = 0;
+  for (const part of parts) {
+    if (!isRecord(part)) continue;
+    if (typeof part.text === 'string') text += part.text;
+    if (isRecord(part.functionCall)) {
+      const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
+      let id = supplied;
+      if (id === null || usedIds.has(id)) {
+        while (usedIds.has(`call_${callIndex}`)) callIndex += 1;
+        id = `call_${callIndex}`;
+        callIndex += 1;
+      }
+      usedIds.add(id);
+      calls.push({
+        id,
+        type: 'function',
+        function: {
+          name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',
+          arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}),
+        },
+      });
+    }
+  }
+  if (calls.length > 0) text = text === '' ? '' : text;
+  const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
+  const message       = { role: 'assistant', content: text, ...(calls.length > 0 ? { tool_calls: calls } : {}) };
+  if (calls.length > 0 && text === '') message.content = null;
+  const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)
+    ? 'content_filter'
+    : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
+  return {
+    id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
+    object: 'chat.completion',
+    created: 1767225600,
+    model,
+    choices: [{ index: 0, message, finish_reason: finish }],
+    usage: {
+      prompt_tokens: numberOrZero(usage.promptTokenCount),
+      completion_tokens: numberOrZero(usage.candidatesTokenCount),
+      total_tokens: numberOrZero(usage.totalTokenCount),
+    },
+  };
+}
+
+/**
+ * A Gemini :streamGenerateContent?alt=sse stream as canonical Chat Completions SSE text
+ * (terminated by [DONE]), with a usage chunk on the final frame.
+ */
+export async function* geminiSSEToOpenAI(upstream                            , model        )                         {
+  const reader = upstream.getReader();
+  const decode = sseDecoder();
+  let buffer = '';
+  let started = false;
+  let callIndex = 0;
+  let fallbackIndex = 0;
+  const usedIds = new Set        ();
+  let blocked = false;
+  let finishReason         ;
+  let finishIndex = 0;
+  const callers = new Set        ();
+  let sawUsage = false;
+  const usage       = { prompt_tokens: 0, completion_tokens: 0 };
+  const first = ()         => {
+    if (started) return '';
+    started = true;
+    return sseEvent(null, openAIChunk(model, { role: 'assistant', content: '' }, null, null));
+  };
+  const finishText = ()         => {
+    const finish = blocked ? 'content_filter' : geminiFinishReasonOf(finishReason, callers.has(finishIndex));
+    return sseEvent(null, openAIChunk(model, {}, finish, sawUsage ? usage : null)) + 'data: [DONE]\n\n';
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decode(value);
+      let at = buffer.indexOf('\n\n');
+      while (at !== -1) {
+        const frame = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        let payload                = null;
+        for (const line of frame.split('\n')) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
+        }
+        if (payload === null || payload === '') {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        let body         ;
+        try {
+          body = JSON.parse(payload);
+        } catch {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        if (!isRecord(body)) {
+          at = buffer.indexOf('\n\n');
+          continue;
+        }
+        let out = '';
+        const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+        const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+        const candidateIndex = numberOrZero(candidate.index);
+        const geminiContent = isRecord(candidate.content) ? candidate.content : {};
+        const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
+        if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) blocked = true;
+        else if (candidate.finishReason !== undefined) {
+          blocked = false;
+          finishReason = candidate.finishReason;
+          finishIndex = candidateIndex;
+        }
+        for (const part of parts) {
+          if (!isRecord(part)) continue;
+          if (typeof part.text === 'string' && part.text !== '') {
+            out += first() + sseEvent(null, openAIChunk(model, { content: part.text }, null, null));
+          }
+          if (isRecord(part.functionCall)) {
             const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
             let id = supplied;
             if (id === null || usedIds.has(id)) {
-                while(usedIds.has(`call_${callIndex}`))callIndex += 1;
-                id = `call_${callIndex}`;
-                callIndex += 1;
+              while (usedIds.has(`call_${fallbackIndex}`)) fallbackIndex += 1;
+              id = `call_${fallbackIndex}`;
+              fallbackIndex += 1;
             }
             usedIds.add(id);
-            calls.push({
-                id,
-                type: 'function',
-                function: {
-                    name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',
-                    arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {})
-                }
-            });
+            out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index: callIndex, id, type: 'function', function: { name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '', arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}) } }] }, null, null));
+            callIndex += 1;
+            callers.add(candidateIndex);
+          }
         }
+        if (isRecord(body.usageMetadata)) {
+          usage.prompt_tokens = numberOrZero(body.usageMetadata.promptTokenCount);
+          usage.completion_tokens = numberOrZero(body.usageMetadata.candidatesTokenCount);
+          sawUsage = true;
+        }
+        if (out !== '') yield out;
+        at = buffer.indexOf('\n\n');
+      }
     }
-    if (calls.length > 0) text = text === '' ? '' : text;
-    const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
-    const message = {
-        role: 'assistant',
-        content: text,
-        ...calls.length > 0 ? {
-            tool_calls: calls
-        } : {}
-    };
-    if (calls.length > 0 && text === '') message.content = null;
-    const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback) ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
-    return {
-        id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
-        object: 'chat.completion',
-        created: 1767225600,
-        model,
-        choices: [
-            {
-                index: 0,
-                message,
-                finish_reason: finish
-            }
-        ],
-        usage: {
-            prompt_tokens: numberOrZero(usage.promptTokenCount),
-            completion_tokens: numberOrZero(usage.candidatesTokenCount),
-            total_tokens: numberOrZero(usage.totalTokenCount)
-        }
-    };
+  } finally {
+    reader.releaseLock();
+  }
+  // OpenAI's order: the finish_reason chunk first, then the usage chunk, then [DONE].
+  yield finishText();
 }
-export async function* geminiSSEToOpenAI(upstream, model) {
-    const reader = upstream.getReader();
-    const decode = sseDecoder();
-    let buffer = '';
-    let started = false;
-    let callIndex = 0;
-    let fallbackIndex = 0;
-    const usedIds = new Set();
-    let blocked = false;
-    let finishReason;
-    let finishIndex = 0;
-    const callers = new Set();
-    let sawUsage = false;
-    const usage = {
-        prompt_tokens: 0,
-        completion_tokens: 0
-    };
-    const first = ()=>{
-        if (started) return '';
-        started = true;
-        return sseEvent(null, openAIChunk(model, {
-            role: 'assistant',
-            content: ''
-        }, null, null));
-    };
-    const finishText = ()=>{
-        const finish = blocked ? 'content_filter' : geminiFinishReasonOf(finishReason, callers.has(finishIndex));
-        return sseEvent(null, openAIChunk(model, {}, finish, sawUsage ? usage : null)) + 'data: [DONE]\n\n';
-    };
-    try {
-        for(;;){
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decode(value);
-            let at = buffer.indexOf('\n\n');
-            while(at !== -1){
-                const frame = buffer.slice(0, at);
-                buffer = buffer.slice(at + 2);
-                let payload = null;
-                for (const line of frame.split('\n')){
-                    const trimmed = line.trim();
-                    if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
-                }
-                if (payload === null || payload === '') {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                let body;
-                try {
-                    body = JSON.parse(payload);
-                } catch  {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                if (!isRecord(body)) {
-                    at = buffer.indexOf('\n\n');
-                    continue;
-                }
-                let out = '';
-                const candidates = Array.isArray(body.candidates) ? body.candidates : [];
-                const candidate = isRecord(candidates[0]) ? candidates[0] : {};
-                const candidateIndex = numberOrZero(candidate.index);
-                const geminiContent = isRecord(candidate.content) ? candidate.content : {};
-                const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
-                if (candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)) blocked = true;
-                else if (candidate.finishReason !== undefined) {
-                    blocked = false;
-                    finishReason = candidate.finishReason;
-                    finishIndex = candidateIndex;
-                }
-                for (const part of parts){
-                    if (!isRecord(part)) continue;
-                    if (typeof part.text === 'string' && part.text !== '') {
-                        out += first() + sseEvent(null, openAIChunk(model, {
-                            content: part.text
-                        }, null, null));
-                    }
-                    if (isRecord(part.functionCall)) {
-                        const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
-                        let id = supplied;
-                        if (id === null || usedIds.has(id)) {
-                            while(usedIds.has(`call_${fallbackIndex}`))fallbackIndex += 1;
-                            id = `call_${fallbackIndex}`;
-                            fallbackIndex += 1;
-                        }
-                        usedIds.add(id);
-                        out += first() + sseEvent(null, openAIChunk(model, {
-                            tool_calls: [
-                                {
-                                    index: callIndex,
-                                    id,
-                                    type: 'function',
-                                    function: {
-                                        name: typeof part.functionCall.name === 'string' ? part.functionCall.name : '',
-                                        arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {})
-                                    }
-                                }
-                            ]
-                        }, null, null));
-                        callIndex += 1;
-                        callers.add(candidateIndex);
-                    }
-                }
-                if (isRecord(body.usageMetadata)) {
-                    usage.prompt_tokens = numberOrZero(body.usageMetadata.promptTokenCount);
-                    usage.completion_tokens = numberOrZero(body.usageMetadata.candidatesTokenCount);
-                    sawUsage = true;
-                }
-                if (out !== '') yield out;
-                at = buffer.indexOf('\n\n');
-            }
-        }
-    } finally{
-        reader.releaseLock();
-    }
-    yield finishText();
+
+/** One server-sent event: `event: <name>` when named, then the JSON data line, then the blank line. */
+export function sseEvent(event               , data         )         {
+  return `${event === null ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`;
 }
-export function sseEvent(event, data) {
-    return `${event === null ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`;
-}
-export async function* anthropicEventsFromOpenAI(upstream, model) {
-    const reader = upstream.getReader();
-    const decode = sseDecoder();
-    let buffer = '';
-    let started = false;
-    let finished = false;
-    let pendingStop = null;
-    let textIndex = -1;
-    let nextIndex = 0;
-    const toolIndexes = new Map();
-    let inputTokens = 0;
-    let outputTokens = 0;
-    const startEvents = ()=>{
-        if (started) return [];
-        started = true;
-        return [
-            sseEvent('message_start', {
-                type: 'message_start',
-                message: {
-                    id: 'msg_stream',
-                    type: 'message',
-                    role: 'assistant',
-                    model,
-                    content: [],
-                    stop_reason: null,
-                    stop_sequence: null,
-                    usage: {
-                        input_tokens: inputTokens,
-                        output_tokens: 0
-                    }
-                }
-            })
-        ];
-    };
-    const closeEvents = ()=>{
-        const out = [];
-        if (textIndex !== -1) {
-            out.push(sseEvent('content_block_stop', {
-                type: 'content_block_stop',
-                index: textIndex
-            }));
-            textIndex = -1;
-        }
-        for (const index of [
-            ...toolIndexes.values()
-        ].sort((a, b)=>a - b))out.push(sseEvent('content_block_stop', {
-            type: 'content_block_stop',
-            index
-        }));
-        toolIndexes.clear();
-        return out;
-    };
-    const finishEvents = (stopReason)=>{
-        if (finished) return [];
-        finished = true;
-        return [
-            ...closeEvents(),
-            sseEvent('message_delta', {
-                type: 'message_delta',
-                delta: {
-                    stop_reason: stopReason,
-                    stop_sequence: null
-                },
-                usage: {
-                    input_tokens: inputTokens,
-                    output_tokens: outputTokens
-                }
-            }),
-            sseEvent('message_stop', {
-                type: 'message_stop'
-            })
-        ];
-    };
-    const eventsOfFrame = (frame)=>{
-        const out = [];
-        for (const line of frame.split('\n')){
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const payload = trimmed.slice(5).trim();
-            if (payload === '[DONE]') {
-                out.push(...startEvents(), ...finishEvents(pendingStop ?? 'end_turn'));
-                break;
-            }
-            let chunk;
-            try {
-                chunk = JSON.parse(payload);
-            } catch  {
-                continue;
-            }
-            if (!isRecord(chunk)) continue;
-            if (isRecord(chunk.usage)) {
-                inputTokens = numberOrZero(chunk.usage.prompt_tokens);
-                outputTokens = numberOrZero(chunk.usage.completion_tokens);
-            }
-            const choices = Array.isArray(chunk.choices) ? chunk.choices : [];
-            const choice = isRecord(choices[0]) ? choices[0] : null;
-            if (choice === null) continue;
-            const delta = isRecord(choice.delta) ? choice.delta : {};
-            out.push(...startEvents());
-            if (typeof delta.content === 'string' && delta.content !== '') {
-                if (textIndex === -1) {
-                    textIndex = nextIndex;
-                    nextIndex += 1;
-                    out.push(sseEvent('content_block_start', {
-                        type: 'content_block_start',
-                        index: textIndex,
-                        content_block: {
-                            type: 'text',
-                            text: ''
-                        }
-                    }));
-                }
-                out.push(sseEvent('content_block_delta', {
-                    type: 'content_block_delta',
-                    index: textIndex,
-                    delta: {
-                        type: 'text_delta',
-                        text: delta.content
-                    }
-                }));
-            }
-            const calls = Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
-            for (const call of calls){
-                if (!isRecord(call)) continue;
-                const upstreamIndex = typeof call.index === 'number' ? call.index : toolIndexes.size;
-                let index = toolIndexes.get(upstreamIndex);
-                if (index === undefined) {
-                    if (textIndex !== -1) {
-                        out.push(sseEvent('content_block_stop', {
-                            type: 'content_block_stop',
-                            index: textIndex
-                        }));
-                        textIndex = -1;
-                    }
-                    index = nextIndex;
-                    nextIndex += 1;
-                    toolIndexes.set(upstreamIndex, index);
-                    const fn = isRecord(call.function) ? call.function : {};
-                    out.push(sseEvent('content_block_start', {
-                        type: 'content_block_start',
-                        index,
-                        content_block: {
-                            type: 'tool_use',
-                            id: typeof call.id === 'string' && call.id !== '' ? call.id : `toolu_${index}`,
-                            name: typeof fn.name === 'string' ? fn.name : '',
-                            input: {}
-                        }
-                    }));
-                }
-                const fn = isRecord(call.function) ? call.function : {};
-                if (typeof fn.arguments === 'string' && fn.arguments !== '') {
-                    out.push(sseEvent('content_block_delta', {
-                        type: 'content_block_delta',
-                        index,
-                        delta: {
-                            type: 'input_json_delta',
-                            partial_json: fn.arguments
-                        }
-                    }));
-                }
-            }
-            if (choice.finish_reason !== null && choice.finish_reason !== undefined) pendingStop = stopReasonOf(choice.finish_reason);
-        }
-        return out;
-    };
-    try {
-        for(;;){
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decode(value);
-            let at = buffer.indexOf('\n\n');
-            while(at !== -1){
-                const frame = buffer.slice(0, at);
-                buffer = buffer.slice(at + 2);
-                for (const event of eventsOfFrame(frame))yield event;
-                if (finished) return;
-                at = buffer.indexOf('\n\n');
-            }
-        }
-        buffer += decode();
-        if (buffer.trim() !== '') {
-            for (const event of eventsOfFrame(buffer))yield event;
-            if (finished) return;
-        }
-    } finally{
-        reader.releaseLock();
-    }
-    if (!finished) {
-        for (const event of startEvents())yield event;
-        for (const event of finishEvents(pendingStop ?? 'end_turn'))yield event;
-    }
-}
-export function sseTextStream(events) {
-    const encoder = new TextEncoder();
-    let closed = false;
-    const release = async ()=>{
-        if (closed) return;
-        closed = true;
-        await events.return(undefined);
-    };
-    return new ReadableStream({
-        async pull (controller) {
-            if (closed) return;
-            const { value, done } = await events.next();
-            if (done) {
-                closed = true;
-                controller.close();
-            } else if (!closed) {
-                controller.enqueue(encoder.encode(value));
-            }
+
+/**
+ * A Chat Completions SSE stream as the Anthropic event sequence: message_start on the first chunk,
+ * content_block_start/delta/stop per text block or tool call, then message_delta with the stop reason and
+ * usage, then message_stop. `model` is the model the client asked for, named back to it.
+ */
+export async function* anthropicEventsFromOpenAI(upstream                            , model        )                         {
+  const reader = upstream.getReader();
+  const decode = sseDecoder();
+  let buffer = '';
+  let started = false;
+  let finished = false;
+  /** The stop reason a finish_reason named, held until the stream's usage chunk has arrived. */
+  let pendingStop                = null;
+  let textIndex = -1;
+  let nextIndex = 0;
+  const toolIndexes = new Map                ();
+  let inputTokens = 0;
+  let outputTokens = 0;
+
+  const startEvents = ()           => {
+    if (started) return [];
+    started = true;
+    return [
+      sseEvent('message_start', {
+        type: 'message_start',
+        message: {
+          id: 'msg_stream',
+          type: 'message',
+          role: 'assistant',
+          model,
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: inputTokens, output_tokens: 0 },
         },
-        async cancel () {
-            await release();
+      }),
+    ];
+  };
+  const closeEvents = ()           => {
+    const out           = [];
+    if (textIndex !== -1) {
+      out.push(sseEvent('content_block_stop', { type: 'content_block_stop', index: textIndex }));
+      textIndex = -1;
+    }
+    for (const index of [...toolIndexes.values()].sort((a, b) => a - b)) out.push(sseEvent('content_block_stop', { type: 'content_block_stop', index }));
+    toolIndexes.clear();
+    return out;
+  };
+  const finishEvents = (stopReason        )           => {
+    if (finished) return [];
+    finished = true;
+    return [
+      ...closeEvents(),
+      sseEvent('message_delta', { type: 'message_delta', delta: { stop_reason: stopReason, stop_sequence: null }, usage: { input_tokens: inputTokens, output_tokens: outputTokens } }),
+      sseEvent('message_stop', { type: 'message_stop' }),
+    ];
+  };
+
+  /** One SSE frame's lines as Anthropic events, mutating the stream's state. */
+  const eventsOfFrame = (frame        )           => {
+    const out           = [];
+    for (const line of frame.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') {
+        out.push(...startEvents(), ...finishEvents(pendingStop ?? 'end_turn'));
+        break;
+      }
+      let chunk         ;
+      try {
+        chunk = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      if (!isRecord(chunk)) continue;
+      if (isRecord(chunk.usage)) {
+        inputTokens = numberOrZero(chunk.usage.prompt_tokens);
+        outputTokens = numberOrZero(chunk.usage.completion_tokens);
+      }
+      const choices = Array.isArray(chunk.choices) ? chunk.choices : [];
+      const choice = isRecord(choices[0]) ? choices[0] : null;
+      if (choice === null) continue;
+      const delta = isRecord(choice.delta) ? choice.delta : {};
+      out.push(...startEvents());
+      if (typeof delta.content === 'string' && delta.content !== '') {
+        if (textIndex === -1) {
+          textIndex = nextIndex;
+          nextIndex += 1;
+          out.push(sseEvent('content_block_start', { type: 'content_block_start', index: textIndex, content_block: { type: 'text', text: '' } }));
         }
-    });
+        out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index: textIndex, delta: { type: 'text_delta', text: delta.content } }));
+      }
+      const calls = Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
+      for (const call of calls) {
+        if (!isRecord(call)) continue;
+        const upstreamIndex = typeof call.index === 'number' ? call.index : toolIndexes.size;
+        let index = toolIndexes.get(upstreamIndex);
+        if (index === undefined) {
+          if (textIndex !== -1) {
+            out.push(sseEvent('content_block_stop', { type: 'content_block_stop', index: textIndex }));
+            textIndex = -1;
+          }
+          index = nextIndex;
+          nextIndex += 1;
+          toolIndexes.set(upstreamIndex, index);
+          const fn = isRecord(call.function) ? call.function : {};
+          out.push(
+            sseEvent('content_block_start', {
+              type: 'content_block_start',
+              index,
+              content_block: {
+                type: 'tool_use',
+                id: typeof call.id === 'string' && call.id !== '' ? call.id : `toolu_${index}`,
+                name: typeof fn.name === 'string' ? fn.name : '',
+                input: {},
+              },
+            }),
+          );
+        }
+        const fn = isRecord(call.function) ? call.function : {};
+        if (typeof fn.arguments === 'string' && fn.arguments !== '') {
+          out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: fn.arguments } }));
+        }
+      }
+      // Hold the stop reason until the stream's last chunk (the usage one) and [DONE] have arrived: OpenAI
+      // sends the usage after the finish_reason, and Anthropic's message_delta carries the output tokens.
+      if (choice.finish_reason !== null && choice.finish_reason !== undefined) pendingStop = stopReasonOf(choice.finish_reason);
+    }
+    return out;
+  };
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decode(value);
+      let at = buffer.indexOf('\n\n');
+      while (at !== -1) {
+        const frame = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        for (const event of eventsOfFrame(frame)) yield event;
+        if (finished) return;
+        at = buffer.indexOf('\n\n');
+      }
+    }
+    buffer += decode();
+    if (buffer.trim() !== '') {
+      for (const event of eventsOfFrame(buffer)) yield event;
+      if (finished) return;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!finished) {
+    for (const event of startEvents()) yield event;
+    for (const event of finishEvents(pendingStop ?? 'end_turn')) yield event;
+  }
+}
+
+/** An async generator of SSE strings as a byte stream, for chaining translators. */
+export function sseTextStream(events                        )                             {
+  const encoder = new TextEncoder();
+  let closed = false;
+  const release = async ()                => {
+    if (closed) return;
+    closed = true;
+    await events.return(undefined);
+  };
+  return new ReadableStream            ({
+    async pull(controller) {
+      if (closed) return;
+      const { value, done } = await events.next();
+      if (done) {
+        closed = true;
+        controller.close();
+      } else if (!closed) {
+        controller.enqueue(encoder.encode(value));
+      }
+    },
+    async cancel() {
+      await release();
+    },
+  });
 }

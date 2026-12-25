@@ -1,40 +1,40 @@
-/* Free Model Aggregator — Modern Developer UI (zero external deps, strict CSP safe) */
+﻿/* Free Model Aggregator â€” Modern Developer UI (zero external deps, strict CSP safe) */
 
 :root {
   color-scheme: dark;
-  --bg: #080b0a;
-  --bg-glow: rgba(16, 185, 129, 0.14);
-  --surface: #0f1412;
-  --surface-elevated: #141b18;
-  --surface-hover: #18211d;
-  --surface-code: #0b0f0d;
-  --text: #eef3f0;
-  --text-secondary: #9cb0a6;
-  --text-muted: #6c8076;
+  --bg: #09090b;
+  --bg-glow: rgba(255, 255, 255, 0.05);
+  --surface: #111113;
+  --surface-elevated: #161619;
+  --surface-hover: #1d1d21;
+  --surface-code: #0c0c0e;
+  --text: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --accent: #10b981;
-  --accent-bright: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.12);
-  --accent-border: rgba(16, 185, 129, 0.32);
-  --accent-text: #04130d;
-  --focus: #34d399;
+  --accent: #fafafa;
+  --accent-bright: #e4e4e7;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-border: rgba(255, 255, 255, 0.22);
+  --accent-text: #09090b;
+  --focus: #d4d4d8;
 
-  --status-ok: #34d399;
-  --status-ok-bg: rgba(16, 185, 129, 0.12);
+  --status-ok: #d4d4d8;
+  --status-ok-bg: rgba(255, 255, 255, 0.08);
   --status-warn: #fbbf24;
-  --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-bg: rgba(245, 158, 11, 0.10);
   --status-bad: #f87171;
-  --status-bad-bg: rgba(239, 68, 68, 0.12);
-  --status-info: #60a5fa;
-  --status-info-bg: rgba(59, 130, 246, 0.12);
+  --status-bad-bg: rgba(239, 68, 68, 0.10);
+  --status-info: #93c5fd;
+  --status-info-bg: rgba(59, 130, 246, 0.10);
 
   --radius-xl: 18px;
   --radius-lg: 14px;
   --radius-md: 10px;
   --radius-sm: 8px;
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px -15px rgba(0, 0, 0, 0.6);
-  --shadow-hover: 0 1px 0 rgba(52, 211, 153, 0.25) inset, 0 16px 36px -14px rgba(0, 0, 0, 0.72);
+  --shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 16px 36px -14px rgba(0, 0, 0, 0.72);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -42,32 +42,32 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --bg: #f6f8f7;
-    --bg-glow: rgba(16, 185, 129, 0.10);
+    --bg: #fafafa;
+    --bg-glow: rgba(0, 0, 0, 0.03);
     --surface: #ffffff;
-    --surface-elevated: #f9fbfa;
-    --surface-hover: #f1f5f3;
-    --surface-code: #f1f4f2;
-    --text: #0f1f1a;
-    --text-secondary: #41564f;
-    --text-muted: #667b74;
-    --border: rgba(15, 31, 26, 0.09);
-    --border-strong: rgba(15, 31, 26, 0.16);
-    --accent: #059669;
-    --accent-bright: #047857;
-    --accent-soft: rgba(5, 150, 105, 0.09);
-    --accent-border: rgba(5, 150, 105, 0.28);
-    --accent-text: #ffffff;
-    --focus: #059669;
+    --surface-elevated: #fcfcfc;
+    --surface-hover: #f4f4f5;
+    --surface-code: #f4f4f5;
+    --text: #09090b;
+    --text-secondary: #52525b;
+    --text-muted: #71717a;
+    --border: rgba(0, 0, 0, 0.08);
+    --border-strong: rgba(0, 0, 0, 0.16);
+    --accent: #09090b;
+    --accent-bright: #27272a;
+    --accent-soft: rgba(0, 0, 0, 0.05);
+    --accent-border: rgba(0, 0, 0, 0.2);
+    --accent-text: #fafafa;
+    --focus: #27272a;
 
-    --status-ok: #047857;
-    --status-ok-bg: rgba(5, 150, 105, 0.1);
+    --status-ok: #18181b;
+    --status-ok-bg: #f4f4f5;
     --status-warn: #b45309;
-    --status-warn-bg: rgba(217, 119, 6, 0.1);
+    --status-warn-bg: rgba(217, 119, 6, 0.08);
     --status-bad: #b91c1c;
-    --status-bad-bg: rgba(220, 38, 38, 0.1);
+    --status-bad-bg: rgba(220, 38, 38, 0.08);
     --status-info: #1d4ed8;
-    --status-info-bg: rgba(37, 99, 235, 0.1);
+    --status-info-bg: rgba(37, 99, 235, 0.08);
 
     --shadow-card: 0 1px 2px rgba(15, 31, 26, 0.04), 0 8px 24px -16px rgba(15, 31, 26, 0.14);
     --shadow-hover: 0 12px 28px -12px rgba(15, 31, 26, 0.18);
@@ -158,11 +158,11 @@ code {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--accent), #047857);
-  color: #ffffff;
+  background: linear-gradient(135deg, #fafafa, #a1a1aa);
+  color: #09090b;
   font-size: 16px;
   font-weight: 800;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
 }
 
@@ -207,7 +207,7 @@ code {
   border-radius: 999px;
   font-weight: 700;
   font-size: 13px;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.28);
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.1);
   transition: transform 0.15s ease, filter 0.15s ease;
 }
 
@@ -360,7 +360,7 @@ code {
 .tab[aria-selected="true"] {
   color: var(--accent-text);
   background: var(--accent);
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.26);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 /* Controls & Buttons */
@@ -416,7 +416,7 @@ button:disabled {
   background: var(--accent);
   border-color: transparent;
   color: var(--accent-text);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.24);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -631,13 +631,13 @@ input:not([type]):focus {
 
 .badge-ok {
   background: var(--status-ok-bg);
-  border-color: rgba(16, 185, 129, 0.28);
+  border-color: rgba(255, 255, 255, 0.14);
   color: var(--status-ok);
 }
 
 .badge-info {
   background: var(--status-info-bg);
-  border-color: rgba(59, 130, 246, 0.28);
+  border-color: rgba(147, 197, 253, 0.25);
   color: var(--status-info);
 }
 

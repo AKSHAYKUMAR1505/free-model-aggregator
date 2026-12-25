@@ -801,9 +801,7 @@ function geminiUsage(metadata) {
         total_tokens
     };
 }
-export function geminiToOpenAIResponse(body, model) {
-    const candidates = Array.isArray(body.candidates) ? body.candidates : [];
-    const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+function geminiCandidateChoice(candidate, index, blocked = false) {
     const geminiContent = isRecord(candidate.content) ? candidate.content : {};
     const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
     let text = '';
@@ -833,7 +831,6 @@ export function geminiToOpenAIResponse(body, model) {
         }
     }
     if (calls.length > 0) text = text === '' ? '' : text;
-    const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
     const message = {
         role: 'assistant',
         content: text,
@@ -842,19 +839,38 @@ export function geminiToOpenAIResponse(body, model) {
         } : {}
     };
     if (calls.length > 0 && text === '') message.content = null;
-    const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback) ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
+    const finish = blocked ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
+    return {
+        index,
+        message,
+        finish_reason: finish
+    };
+}
+function candidateIndexOf(candidate) {
+    const index = isRecord(candidate) ? candidate.index : undefined;
+    return typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 ? index : null;
+}
+export function geminiToOpenAIResponse(body, model) {
+    const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+    const reserved = new Set(candidates.map(candidateIndexOf).filter((index)=>index !== null));
+    const used = new Set();
+    const choices = candidates.map((raw, position)=>{
+        let index = candidateIndexOf(raw);
+        if (index === null || used.has(index)) {
+            index = position;
+            while(reserved.has(index) || used.has(index))index += 1;
+        }
+        used.add(index);
+        return geminiCandidateChoice(isRecord(raw) ? raw : {}, index);
+    });
+    if (choices.length === 0) choices.push(geminiCandidateChoice({}, 0, geminiPromptBlocked(body.promptFeedback)));
+    const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
     return {
         id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
         object: 'chat.completion',
         created: 1767225600,
         model,
-        choices: [
-            {
-                index: 0,
-                message,
-                finish_reason: finish
-            }
-        ],
+        choices,
         usage: geminiUsage(usage)
     };
 }

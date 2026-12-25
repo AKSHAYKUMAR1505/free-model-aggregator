@@ -180,7 +180,8 @@ export function anthropicToOpenAI(body: Json, model: string): Json {
   if (typeof body.max_tokens === 'number') out.max_tokens = body.max_tokens;
   if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) out.temperature = body.temperature;
   if (typeof body.top_p === 'number' && Number.isFinite(body.top_p)) out.top_p = body.top_p;
-  if (Array.isArray(body.stop_sequences) && body.stop_sequences.length > 0) out.stop = body.stop_sequences;
+  const stopSequences = Array.isArray(body.stop_sequences) ? normalizeStopSequences(body.stop_sequences) : [];
+  if (stopSequences.length > 0) out.stop = stopSequences;
   if (Array.isArray(body.tools)) {
     const tools = body.tools.flatMap((raw) => {
       if (!isRecord(raw) || typeof raw.name !== 'string') return [];

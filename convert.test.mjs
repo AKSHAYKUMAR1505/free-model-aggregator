@@ -431,6 +431,24 @@ test('empty stop strings are omitted in both OpenAI conversions', () => {
   assert.equal(mixedGemini.status, 0, mixedGemini.stderr);
   assert.deepEqual(JSON.parse(mixedGemini.stdout).generationConfig.stopSequences, ['END']);
 });
+test('Anthropic to OpenAI keeps only nonempty string stop sequences', () => {
+  const cases = [
+    [['', 'END', ''], ['END']],
+    [[null, 0, false, {}, [], 'DONE', ' ', '\n', 'DONE'], ['DONE', ' ', '\n', 'DONE']],
+    [['', null, 0], undefined],
+    [[], undefined],
+    [undefined, undefined],
+    ['END', undefined],
+  ];
+  for (const [stop_sequences, expected] of cases) {
+    const result = run('anthropic-to-openai', {messages:[user], stop_sequences});
+    assert.equal(result.status, 0, result.stderr);
+    const body = JSON.parse(result.stdout);
+    assert.deepEqual(body.stop, expected);
+    if (expected === undefined) assert.equal(Object.hasOwn(body, 'stop'), false);
+  }
+});
+
 for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
   test(route + ' converts a string image_url like the object form', () => {
     const url = 'data:image/png;base64,iVBORw0KGgo=';

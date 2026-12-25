@@ -273,6 +273,58 @@ test('discoverModels parses Gemini models endpoint, strips models/ prefix, and u
   ]);
 });
 
+test('Gemini discovery follows encoded page tokens and sorts the entire catalog', async () => {
+  const calls = [];
+  const pages = [
+    { models: [{ name: 'models/small', inputTokenLimit: 100 }], nextPageToken: 'a+/=&b' },
+    { models: [], nextPageToken: 'last' },
+    { models: [{ name: 'models/large', inputTokenLimit: 500 }], nextPageToken: '' },
+  ];
+  const models = await discoverModels('gemini', {
+    env: { GEMINI_API_KEY: 'synthetic' },
+    request: async (url, options) => {
+      calls.push({ url, options });
+      return Response.json(pages.shift());
+    },
+  });
+  const base = providerModelsUrl('gemini');
+  assert.deepEqual(calls.map((call) => call.url), [base, base + '?pageToken=a%2B%2F%3D%26b', base + '?pageToken=last']);
+  for (const { options } of calls) {
+    assert.equal(options.headers['x-goog-api-key'], 'synthetic');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.signal, calls[0].options.signal);
+  }
+  assert.deepEqual(models.map((m) => m.model), ['gemini/large', 'gemini/small']);
+});
+
+test('Gemini discovery rejects cyclic and unbounded pagination without another request', async () => {
+  for (const [tokens, expected] of [
+    [['a', 'b', 'a'], /repeated nextPageToken/],
+    [Array.from({ length: 100 }, (_, i) => String(i)), /page limit/],
+  ]) {
+    let calls = 0;
+    await assert.rejects(discoverModels('gemini', {
+      env: {},
+      request: async () => Response.json({ models: [], nextPageToken: tokens[calls++] }),
+    }), expected);
+    assert.equal(calls, tokens.length);
+  }
+});
+
+test('Gemini discovery rejects a malformed continuation instead of returning partial results', async () => {
+  for (const [body, expected] of [
+    [{ models: [], nextPageToken: 42 }, /string nextPageToken/],
+    [{ models: null }, /malformed model list/],
+    [{ error: { message: 'failure' } }, /error envelope/],
+  ]) {
+    const pages = [{ models: [{ name: 'models/first' }], nextPageToken: 'second' }, body];
+    await assert.rejects(discoverModels('gemini', {
+      env: {},
+      request: async () => Response.json(pages.shift()),
+    }), expected);
+  }
+});
+
 test('discoverModels handles HTTP errors, malformed JSON, error envelopes, and redacts keys', async () => {
   const secret = 'super-secret-token-999';
   const env = { GROQ_API_KEY: secret };

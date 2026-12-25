@@ -7,6 +7,15 @@ test('catalog excludes unknown or billable pricing',async()=>{
   const data=[{id:'a:free',pricing:{prompt:'0',completion:0}},{id:'b:free',pricing:{prompt:0}},{id:'paid',pricing:{prompt:1,completion:1}}];
   assert.deepEqual((await catalog('openrouter',async()=>Response.json({data}))).map(m=>m.model),['openrouter/a:free']);
 });
+test('openrouter catalog excludes free suffixes without a model name',async()=>{
+  const data=[
+    {id:':free',pricing:{prompt:0,completion:0}},
+    {id:'provider/:free',pricing:{prompt:0,completion:0}},
+    {id:'provider/model:free',pricing:{prompt:0,completion:0}},
+  ];
+  assert.deepEqual((await catalog('openrouter',async()=>Response.json({data}))).map(m=>m.model),
+    ['openrouter/provider/model:free']);
+});
 test('ollama catalog excludes cloud models but keeps local tags',async()=>{
   const data=[{id:'a:cloud'},{id:'b-cloud'},{id:'local:latest'}];
   assert.deepEqual((await catalog('ollama',async()=>Response.json({data}))).map(m=>m.model),['ollama/local:latest']);
@@ -119,6 +128,13 @@ test('preflight blocks non-free routes before first call',async()=>{
   let count=0;
   const chat=createRouter({key:'dummy',request:async()=>{count++;return ok()}});
   await assert.rejects(chat([local,'openrouter/paid'],'test'),/:free/);
+  assert.equal(count,0);
+});
+test('preflight rejects OpenRouter free suffixes without a model name',async()=>{
+  let count=0;
+  const chat=createRouter({key:'dummy',request:async()=>{count++;return ok()}});
+  await assert.rejects(chat(['openrouter/:free'],'test'),/Invalid model ID/);
+  await assert.rejects(chat(['openrouter/provider/:free'],'test'),/Invalid model ID/);
   assert.equal(count,0);
 });
 test('network failure allows explicit fallback',async()=>{

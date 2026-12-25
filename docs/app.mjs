@@ -665,7 +665,8 @@ for (const btn of document.querySelectorAll('[data-copy-target]')) {
 
 // Tab: Free Models Catalog + Interactive fma.json Config Builder (strictly offline)
 const CURATED_MODELS = [
-  { id: 'freepi/deepseek-v4.1-flash', provider: 'freepi', name: 'FreePi: DeepSeek V4.1 Flash (Anthropic wire)', context: 1000000, tools: true, vision: false },
+  { id: 'freepi/deepseek-v4.1-flash', provider: 'freepi', name: 'FreePi: DeepSeek V4.1 Flash (live-verified)', context: 1000000, tools: true, vision: false },
+  { id: 'freepi/glm-5.3', provider: 'freepi', name: 'FreePi: GLM 5.3 (reported unlimited)', context: 1048576, tools: true, vision: false },
   { id: 'nvidia/moonshotai/kimi-k3.1-pro', provider: 'nvidia', name: 'NVIDIA NIM: Kimi K3.1 Pro (free credits)', context: 131072, tools: true, vision: false },
   { id: 'nvidia/nvidia/nemotron-3-ultra-550b-a55b', provider: 'nvidia', name: 'NVIDIA NIM: Nemotron 3 Ultra 550B', context: 131072, tools: true, vision: false },
   { id: 'github-models/gpt-4o-mini', provider: 'github-models', name: 'GitHub Models: GPT-4o Mini', context: 128000, tools: true, vision: true },

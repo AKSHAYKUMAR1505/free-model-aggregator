@@ -163,7 +163,7 @@
     {
       "provider": "FreePi",
       "badge": "Free Endpoint",
-      "summary": "Anthropic-compatible inference endpoint (works with Claude Code via ANTHROPIC_BASE_URL). Listed in Providers & Models below.",
+      "summary": "Offers DeepSeek V4.1 Flash (live-verified via /v1/models) and GLM 5.3 (user-reported unlimited). Anthropic-compatible endpoint for Claude Code via ANTHROPIC_BASE_URL.",
       "url": "https://freepi.ai/",
       "verified": "2026-12-25"
     },

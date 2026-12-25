@@ -709,37 +709,47 @@ const cfgDownload = $('cfg-download');
 const cfgReset = $('cfg-reset');
 
 const offersGrid = $('offers-grid');
+const endpointsGrid = $('endpoints-grid');
 const providersBody = $('providers-body');
 
-if (offersGrid) {
-  for (const o of FREE_OFFERS) {
-    const card = document.createElement('article');
-    card.className = 'model-card';
-    const badges = document.createElement('div');
-    badges.className = 'badge-row';
-    const badge = document.createElement('span');
-    badge.className = 'badge badge-ok';
-    badge.textContent = o.badge;
-    const ver = document.createElement('span');
-    ver.className = 'badge';
-    ver.textContent = `verified ${o.verified}`;
-    badges.append(badge, ver);
+function buildOfferCard(o) {
+  const card = document.createElement('article');
+  card.className = 'model-card';
+  const badges = document.createElement('div');
+  badges.className = 'badge-row';
+  const badge = document.createElement('span');
+  badge.className = 'badge badge-ok';
+  badge.textContent = o.badge;
+  const ver = document.createElement('span');
+  ver.className = 'badge';
+  ver.textContent = `verified ${o.verified}`;
+  badges.append(badge, ver);
 
-    const h = document.createElement('h3');
-    h.textContent = o.provider;
-    const p = document.createElement('p');
-    p.className = 'muted';
-    p.style.margin = '0';
-    p.style.fontSize = '13px';
-    p.textContent = o.summary;
-    const a = document.createElement('a');
-    a.href = o.url;
-    a.textContent = 'Check offer ↗';
-    a.style.fontSize = '13px';
-    a.style.fontWeight = '600';
-    a.style.marginTop = 'auto';
-    card.append(badges, h, p, a);
-    offersGrid.append(card);
+  const h = document.createElement('h3');
+  h.textContent = o.provider;
+  const p = document.createElement('p');
+  p.className = 'muted';
+  p.style.margin = '0';
+  p.style.fontSize = '13px';
+  p.textContent = o.summary;
+  const a = document.createElement('a');
+  a.href = o.url;
+  a.textContent = o.category === 'endpoint' ? 'Get API key / open ↗' : 'Claim / check eligibility ↗';
+  a.style.fontSize = '13px';
+  a.style.fontWeight = '700';
+  a.style.marginTop = 'auto';
+  card.append(badges, h, p, a);
+  return card;
+}
+
+if (offersGrid) {
+  for (const o of FREE_OFFERS.filter((item) => item.category !== 'endpoint')) {
+    offersGrid.append(buildOfferCard(o));
+  }
+}
+if (endpointsGrid) {
+  for (const o of FREE_OFFERS.filter((item) => item.category === 'endpoint')) {
+    endpointsGrid.append(buildOfferCard(o));
   }
 }
 

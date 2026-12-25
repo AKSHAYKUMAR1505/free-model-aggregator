@@ -245,50 +245,57 @@ export const REGISTRY_PROVIDERS = [
 export const FREE_OFFERS = [
   {
     "provider": "AWS Quick (Plus Trial)",
+    "category": "trial",
     "badge": "30-Day Trial",
-    "summary": "30-day Plus trial reported with 10 agent hours (~10x Free tier). Check exact terms on your account before billing.",
+    "summary": "30-day Plus trial with 10 agent hours (~10x Free tier). Check account billing terms before upgrading.",
     "url": "https://aws.amazon.com/quick/",
     "verified": "2026-12-25"
   },
   {
     "provider": "NVIDIA NIM",
+    "category": "trial",
     "badge": "Free Credits",
-    "summary": "Developer account grants free trial API credits on build.nvidia.com across open-weight LLMs (speed varies by model).",
+    "summary": "Free developer API credits across open-weight LLMs on build.nvidia.com. Speed varies by model.",
     "url": "https://build.nvidia.com/",
     "verified": "2026-12-25"
   },
   {
-    "provider": "Anthropic Claude for Open Source",
-    "badge": "OSS Grant",
-    "summary": "Maintainers of qualifying open-source repos (or 100+ merged PRs in 12 months) can apply for complimentary Claude access.",
+    "provider": "Claude for Open Source — 6 months free",
+    "category": "trial",
+    "badge": "6 Months Free",
+    "summary": "6 months of Claude free. Eligibility: qualifying OSS maintainers (20+ external PR authors) or 100+ merged PRs in 12 months.",
     "url": "https://www.anthropic.com/news",
     "verified": "2026-12-25"
   },
   {
-    "provider": "OpenAI Codex for Open Source",
-    "badge": "OSS Grant",
-    "summary": "Maintainers of widely used open-source projects can apply for 6 months of ChatGPT Pro / Codex credits (manual review).",
+    "provider": "Codex for Open Source — 6 months Pro free",
+    "category": "trial",
+    "badge": "6 Months Pro",
+    "summary": "6 months of ChatGPT Pro / Codex free. Eligibility: qualifying maintainers of widely used open-source projects (manual review).",
     "url": "https://openai.com/form/codex-for-oss/",
     "verified": "2026-12-25"
   },
   {
-    "provider": "OpenRouter (:free)",
-    "badge": "Always Free Tier",
-    "summary": "Permanent zero-cost :free model slugs including 1M-context and tool-calling models (rate-limited; catalog refreshes daily below).",
-    "url": "https://openrouter.ai/models?max_price=0",
-    "verified": "2026-12-25"
-  },
-  {
     "provider": "FreePi",
+    "category": "endpoint",
     "badge": "Free Endpoint",
-    "summary": "Offers DeepSeek V4.1 Flash (live-verified via /v1/models) and GLM 5.3 (user-reported unlimited). Anthropic-compatible endpoint for Claude Code via ANTHROPIC_BASE_URL.",
+    "summary": "DeepSeek V4.1 Flash (live-verified via /v1/models) and GLM 5.3 (user-reported unlimited). Anthropic-compatible for Claude Code.",
     "url": "https://freepi.ai/",
     "verified": "2026-12-25"
   },
   {
+    "provider": "OpenRouter (:free)",
+    "category": "endpoint",
+    "badge": "Free API Tier",
+    "summary": "Permanent zero-cost :free model slugs including 1M-context and tool-calling models (rate-limited; refreshed daily below).",
+    "url": "https://openrouter.ai/models?max_price=0",
+    "verified": "2026-12-25"
+  },
+  {
     "provider": "Google AI Studio (Gemini API)",
-    "badge": "Always Free Tier",
-    "summary": "Free API key tier for testing Gemini Flash/Pro models; check current RPM/RPD limits and data policy in AI Studio.",
+    "category": "endpoint",
+    "badge": "Free API Key",
+    "summary": "Free API key tier for Gemini Flash/Pro models. Check current RPM/RPD limits and data policy in AI Studio.",
     "url": "https://aistudio.google.com/apikey",
     "verified": "2026-12-25"
   }

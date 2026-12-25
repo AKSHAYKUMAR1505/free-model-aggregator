@@ -353,6 +353,15 @@ export function openAIToAnthropicRequest(body: Json, model: string): Json {
   return out;
 }
 
+/** Anthropic reports uncached inputs and cache reads/writes as separate token counts. */
+function anthropicUsage(usage: Json): Json {
+  const prompt_tokens = numberOrZero(usage.input_tokens)
+    + numberOrZero(usage.cache_creation_input_tokens)
+    + numberOrZero(usage.cache_read_input_tokens);
+  const completion_tokens = numberOrZero(usage.output_tokens);
+  return { prompt_tokens, completion_tokens, total_tokens: prompt_tokens + completion_tokens };
+}
+
 /** An Anthropic Messages answer as a canonical Chat Completions answer. */
 export function anthropicToOpenAIResponse(body: Json, model: string): Json {
   const content: Json[] = [];
@@ -386,7 +395,7 @@ export function anthropicToOpenAIResponse(body: Json, model: string): Json {
         finish_reason: finishReasonOf(body.stop_reason),
       },
     ],
-    usage: { prompt_tokens: numberOrZero(usage.input_tokens), completion_tokens: numberOrZero(usage.output_tokens), total_tokens: numberOrZero(usage.input_tokens) + numberOrZero(usage.output_tokens) },
+    usage: anthropicUsage(usage),
   };
 }
 
@@ -429,7 +438,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
   const toolIndexes = new Map<number | undefined, number>();
   let nextToolIndex = 0;
   let started = false;
-  const usage = { prompt_tokens: 0, completion_tokens: 0 };
+  let usage: Json = {};
   let finish: string | null = null;
   let doneSent = false;
 
@@ -442,8 +451,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
     if (finish === null || doneSent) return '';
     doneSent = true;
     const parts: string[] = [];
-    const total_tokens = usage.prompt_tokens + usage.completion_tokens;
-    parts.push(sseEvent(null, openAIChunk(model, {}, finish, { ...usage, total_tokens })));
+    parts.push(sseEvent(null, openAIChunk(model, {}, finish, anthropicUsage(usage))));
     parts.push('data: [DONE]\n\n');
     return parts.join('');
   };
@@ -482,7 +490,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
         let out = '';
         const blockIndex = typeof body.index === 'number' ? body.index : undefined;
         if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
-          usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
+          usage = body.message.usage;
         }
         if (body.type === 'content_block_delta' && isRecord(body.delta)) {
           if (body.delta.type === 'text_delta' && typeof body.delta.text === 'string' && body.delta.text !== '') {
@@ -504,9 +512,14 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
           out += first() + sseEvent(null, openAIChunk(model, { tool_calls: [{ index, id: typeof body.content_block.id === 'string' ? body.content_block.id : `toolu_${index}`, type: 'function', function: { name: typeof body.content_block.name === 'string' ? body.content_block.name : '', arguments: '' } }] }, null, null));
         }
         if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
-        if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
-          finish = finishReasonOf(body.delta.stop_reason);
-          if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);
+        if (body.type === 'message_delta') {
+          // Usage fields are cumulative snapshots, not increments; keep earlier counts when absent or null.
+          if (isRecord(body.usage)) {
+            for (const key of ['input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens']) {
+              if (body.usage[key] != null) usage[key] = body.usage[key];
+            }
+          }
+          if (isRecord(body.delta) && body.delta.stop_reason !== undefined) finish = finishReasonOf(body.delta.stop_reason);
         }
         if (out !== '') yield out;
         at = buffer.indexOf('\n\n');

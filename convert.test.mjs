@@ -479,6 +479,40 @@ test('Anthropic stream reports the same token total as JSON just before [DONE]',
   }
 });
 
+test('Anthropic JSON and stream include cache input tokens exactly once', async t => {
+  const { anthropicSSEToOpenAI, anthropicToOpenAIResponse } = await import('./lib/wire.ts');
+  for (const [name, startUsage, deltaUsage, prompt, completion] of [
+    ['cache read and write', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { output_tokens: 2 }, 15, 2],
+    ['cache read only', { cache_read_input_tokens: 7 }, { output_tokens: 2 }, 7, 2],
+    ['cache write only', { cache_creation_input_tokens: 5 }, { output_tokens: 2 }, 5, 2],
+    ['explicit zero and omitted fields', { input_tokens: 0, cache_read_input_tokens: 0 }, {}, 0, 0],
+    ['cumulative counts repeated', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7, output_tokens: 2 }, 15, 2],
+    ['updated partial counts', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: 4, cache_read_input_tokens: 0, output_tokens: 2 }, 9, 2],
+    ['nullable delta counters', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: null, cache_creation_input_tokens: null, cache_read_input_tokens: null, output_tokens: 2 }, 15, 2],
+  ]) {
+    await t.test(name, async sub => {
+      const expected = { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion };
+      const usage = { ...startUsage, ...Object.fromEntries(Object.entries(deltaUsage).filter(([, value]) => value != null)) };
+      await sub.test('JSON', () => assert.deepEqual(anthropicToOpenAIResponse({ usage }, 'demo').usage, expected));
+
+      const events = [
+        { type: 'message_start', message: { usage: startUsage } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hi' } },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: deltaUsage },
+        { type: 'message_stop' },
+      ];
+      const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
+      let output = '';
+      for await (const chunk of anthropicSSEToOpenAI(new Blob([body]).stream(), 'demo')) output += chunk;
+      const frames = output.split('\n\n').filter(Boolean);
+      assert.equal(frames.pop(), 'data: [DONE]');
+      const chunks = frames.map(frame => JSON.parse(frame.slice(6)));
+      assert.deepEqual(chunks.at(-1).usage, expected);
+      assert.ok(chunks.slice(0, -1).every(chunk => !chunk.usage));
+    });
+  }
+});
+
 test('Anthropic stream keeps argument fragments with their tool, not the text block', async () => {
   const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
   const start = (index, id) => ({

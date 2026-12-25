@@ -662,6 +662,44 @@ select:focus, input[type="text"]:focus, input:not([type]):focus {
   letter-spacing: -0.025em;
 }
 
+.offer-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.offer-badges {
+  padding-right: 92px;
+}
+
+.offer-stamp {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font: 900 18px/1 var(--font-sans);
+  letter-spacing: -0.03em;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 2px solid currentColor;
+  transform: rotate(3deg);
+  user-select: none;
+  pointer-events: none;
+}
+
+.stamp-credit {
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.stamp-grant {
+  color: #f87171;
+  background: rgba(240, 68, 68, 0.14);
+}
+
+.stamp-free {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+}
+
 /* Grids */
 .model-grid {
   display: grid;

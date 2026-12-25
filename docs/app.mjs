@@ -722,16 +722,26 @@ const offersGrid = $('offers-grid');
 const endpointsGrid = $('endpoints-grid');
 const providersBody = $('providers-body');
 
+function offerStampText(o) {
+  if (o.credit === '$300') return '$300';
+  if (o.credit === '$200' || o.credit === 'Up to $200') return o.credit === 'Up to $200' ? '~$200' : '$200';
+  if (/6 mo/i.test(o.credit || '')) return '6 MO';
+  if (/10 agent/i.test(o.credit || '')) return '10 HRS';
+  if (/copilot/i.test(o.credit || '')) return 'STUDENT';
+  if (/daily/i.test(o.credit || '')) return 'DAILY';
+  return 'FREE';
+}
+
 function buildOfferCard(o) {
   const card = document.createElement('article');
-  card.className = 'model-card';
-  const badges = document.createElement('div');
-  badges.className = 'badge-row';
+  card.className = 'model-card offer-card';
 
-  const badge = document.createElement('span');
-  badge.className = o.category === 'cloud-credit' ? 'badge badge-info' : 'badge badge-ok';
-  badge.textContent = o.badge;
-  badges.append(badge);
+  const stamp = document.createElement('span');
+  stamp.className = `offer-stamp ${o.category === 'cloud-credit' ? 'stamp-credit' : o.category === 'oss-grant' ? 'stamp-grant' : 'stamp-free'}`;
+  stamp.textContent = offerStampText(o);
+
+  const badges = document.createElement('div');
+  badges.className = 'badge-row offer-badges';
 
   if (o.duration) {
     const dur = document.createElement('span');
@@ -778,7 +788,7 @@ function buildOfferCard(o) {
   ver.textContent = `Checked ${o.verified}`;
 
   foot.append(a, ver);
-  card.append(badges, h, p, foot);
+  card.append(stamp, badges, h, p, foot);
   return card;
 }
 

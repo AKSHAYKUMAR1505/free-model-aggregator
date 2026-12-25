@@ -244,31 +244,10 @@ export const REGISTRY_PROVIDERS = [
 ];
 export const FREE_OFFERS = [
   {
-    "provider": "FreePi",
-    "badge": "Free Endpoint",
-    "summary": "Anthropic-compatible inference endpoint (works directly with Claude Code via ANTHROPIC_BASE_URL). Check current limits and terms before sending private code.",
-    "url": "https://freepi.ai/",
-    "verified": "2026-12-25"
-  },
-  {
     "provider": "AWS Quick (Plus Trial)",
     "badge": "30-Day Trial",
     "summary": "30-day Plus trial reported with 10 agent hours (~10x Free tier). Check exact terms on your account before billing.",
     "url": "https://aws.amazon.com/quick/",
-    "verified": "2026-12-25"
-  },
-  {
-    "provider": "OpenRouter :free",
-    "badge": "Always Free Tier",
-    "summary": "Zero-cost :free model slugs including 1M-context and tool-calling models (strictly rate-limited; catalog refreshes daily here).",
-    "url": "https://openrouter.ai/models?max_price=0",
-    "verified": "2026-12-25"
-  },
-  {
-    "provider": "Google AI Studio (Gemini API)",
-    "badge": "Free Tier",
-    "summary": "Free API key tier for testing Gemini Flash/Pro models; check current RPM/RPD limits and data policy in AI Studio.",
-    "url": "https://aistudio.google.com/apikey",
     "verified": "2026-12-25"
   },
   {
@@ -290,6 +269,27 @@ export const FREE_OFFERS = [
     "badge": "OSS Grant",
     "summary": "Maintainers of widely used open-source projects can apply for 6 months of ChatGPT Pro / Codex credits (manual review).",
     "url": "https://openai.com/form/codex-for-oss/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "OpenRouter (:free)",
+    "badge": "Always Free Tier",
+    "summary": "Permanent zero-cost :free model slugs including 1M-context and tool-calling models (rate-limited; catalog refreshes daily below).",
+    "url": "https://openrouter.ai/models?max_price=0",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "FreePi",
+    "badge": "Free Endpoint",
+    "summary": "Anthropic-compatible inference endpoint (works with Claude Code via ANTHROPIC_BASE_URL). Listed in Providers & Models below.",
+    "url": "https://freepi.ai/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Google AI Studio (Gemini API)",
+    "badge": "Always Free Tier",
+    "summary": "Free API key tier for testing Gemini Flash/Pro models; check current RPM/RPD limits and data policy in AI Studio.",
+    "url": "https://aistudio.google.com/apikey",
     "verified": "2026-12-25"
   }
 ];

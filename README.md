@@ -19,6 +19,7 @@
 <p align="center">
   <a href="https://aryanpatelx.github.io/free-model-aggregator/"><strong>Open Live Free Models &amp; Workbench →</strong></a> ·
   <a href="https://github.com/AryanPatelx/free-model-aggregator/releases/latest">Download v0.4.0</a> ·
+  <a href="ARCHITECTURE.md">Architecture</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>

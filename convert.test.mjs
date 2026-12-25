@@ -437,6 +437,48 @@ test('SSE readers deliver each event across split line endings and UTF-8', async
 });
 
 
+test('SSE translators join all data lines within each event', async t => {
+  const { anthropicSSEToOpenAI, geminiSSEToOpenAI, anthropicEventsFromOpenAI } = await import('./lib/wire.ts');
+  const cases = [
+    [anthropicSSEToOpenAI, [
+      {type:'message_start', message:{usage:{input_tokens:5}}},
+      {type:'content_block_delta', index:0, delta:{type:'text_delta', text:'hi 🌍'}},
+      {type:'message_delta', delta:{stop_reason:'end_turn'}, usage:{output_tokens:2}},
+    ]],
+    [geminiSSEToOpenAI, [
+      {candidates:[{content:{parts:[{text:'hi 🌍'}]}}]},
+      {candidates:[{finishReason:'STOP'}], usageMetadata:{promptTokenCount:5, candidatesTokenCount:2, totalTokenCount:7}},
+    ]],
+    [anthropicEventsFromOpenAI, [
+      {choices:[{delta:{content:'hi 🌍'}, finish_reason:null}], usage:{prompt_tokens:5, completion_tokens:0}},
+      {choices:[{delta:{}, finish_reason:'stop'}], usage:{prompt_tokens:5, completion_tokens:2}},
+      '[DONE]',
+    ]],
+  ];
+  for (const [translate, frames] of cases) {
+    await t.test(translate.name, async () => {
+      const single = frames.map(frame => 'data: ' + (typeof frame === 'string' ? frame : JSON.stringify(frame)) + '\n\n').join('');
+      const multi = frames.map(frame => typeof frame === 'string'
+        ? 'data: ' + frame + '\n\n'
+        : [': heartbeat', 'event: message', 'data:', ...JSON.stringify(frame, null, 2).split('\n').map((line, i) => 'data:' + (i % 2 ? ' ' : '') + line)].join('\n') + '\n\n'
+      ).join('');
+      const read = async stream => (await Array.fromAsync(translate(stream, 'demo'))).join('');
+      const expected = await read(new Response(single).body);
+      assert.match(expected, /hi 🌍/);
+      assert.equal(await read(new Response(multi).body), expected);
+      const bytes = new TextEncoder().encode(multi.replaceAll('\n', '\r\n'));
+      const split = new ReadableStream({
+        start(controller) {
+          for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+          controller.close();
+        },
+      });
+      assert.equal(await read(split), expected);
+    });
+  }
+});
+
+
 test('Anthropic stream reports the same token total as JSON just before [DONE]', async () => {
   const { anthropicSSEToOpenAI, anthropicToOpenAIResponse } = await import('./lib/wire.ts');
   for (const [input_tokens, output_tokens, total_tokens] of [[12, 5, 17], [12, 0, 12], [undefined, 5, 5]]) {

@@ -693,8 +693,18 @@ const fmSearch = $('fm-search');
 const fmProvider = $('fm-provider');
 const fmTools = $('fm-tools');
 const fmVision = $('fm-vision');
+const fmViewTable = $('fm-view-table');
+const fmViewCards = $('fm-view-cards');
+const fmTableWrap = $('fm-table-wrap');
+const fmTbody = $('fm-tbody');
 const fmStatus = $('fm-status');
 const fmGrid = $('fm-grid');
+let fmViewMode = 'table';
+
+const statOffers = $('stat-offers');
+const statModels = $('stat-models');
+const statProviders = $('stat-providers');
+const statNoCard = $('stat-nocard');
 
 const cfgStrategy = $('cfg-strategy');
 const cfgPort = $('cfg-port');
@@ -717,13 +727,25 @@ function buildOfferCard(o) {
   card.className = 'model-card';
   const badges = document.createElement('div');
   badges.className = 'badge-row';
+
   const badge = document.createElement('span');
-  badge.className = 'badge badge-ok';
+  badge.className = o.category === 'cloud-credit' ? 'badge badge-info' : 'badge badge-ok';
   badge.textContent = o.badge;
-  const ver = document.createElement('span');
-  ver.className = 'badge';
-  ver.textContent = `verified ${o.verified}`;
-  badges.append(badge, ver);
+  badges.append(badge);
+
+  if (o.duration) {
+    const dur = document.createElement('span');
+    dur.className = 'badge';
+    dur.textContent = o.duration;
+    badges.append(dur);
+  }
+
+  if (typeof o.cardRequired === 'boolean') {
+    const cardBadge = document.createElement('span');
+    cardBadge.className = o.cardRequired ? 'badge badge-warn' : 'badge badge-ok';
+    cardBadge.textContent = o.cardRequired ? 'Card to verify' : 'No card';
+    badges.append(cardBadge);
+  }
 
   const h = document.createElement('h3');
   h.textContent = o.provider;
@@ -732,26 +754,67 @@ function buildOfferCard(o) {
   p.style.margin = '0';
   p.style.fontSize = '13px';
   p.textContent = o.summary;
+
+  const foot = document.createElement('div');
+  foot.style.display = 'flex';
+  foot.style.alignItems = 'center';
+  foot.style.justifyContent = 'space-between';
+  foot.style.gap = '8px';
+  foot.style.marginTop = 'auto';
+  foot.style.paddingTop = '4px';
+
   const a = document.createElement('a');
   a.href = o.url;
-  a.textContent = o.category === 'endpoint' ? 'Get API key / open ↗' : 'Claim / check eligibility ↗';
-  a.style.fontSize = '13px';
-  a.style.fontWeight = '700';
-  a.style.marginTop = 'auto';
-  card.append(badges, h, p, a);
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.className = 'btn-sm btn-primary';
+  a.style.flex = '0 0 auto';
+  a.textContent = o.category === 'endpoint' ? 'Get API key ↗' : 'Claim offer ↗';
+
+  const ver = document.createElement('span');
+  ver.className = 'muted';
+  ver.style.fontSize = '11px';
+  ver.style.margin = '0';
+  ver.textContent = `Checked ${o.verified}`;
+
+  foot.append(a, ver);
+  card.append(badges, h, p, foot);
   return card;
 }
 
-if (offersGrid) {
-  for (const o of FREE_OFFERS.filter((item) => item.category !== 'endpoint')) {
-    offersGrid.append(buildOfferCard(o));
-  }
+const DEAL_OFFERS = FREE_OFFERS.filter((item) => item.category !== 'endpoint');
+function renderDeals(filter = 'all') {
+  if (!offersGrid) return;
+  offersGrid.replaceChildren();
+  const list = DEAL_OFFERS.filter((o) => {
+    if (filter === 'all') return true;
+    if (filter === 'nocard') return o.cardRequired === false;
+    return o.category === filter;
+  });
+  for (const o of list) offersGrid.append(buildOfferCard(o));
 }
+renderDeals('all');
+
+for (const btn of document.querySelectorAll('[data-offer-filter]')) {
+  btn.addEventListener('click', () => {
+    const f = btn.dataset.offerFilter || 'all';
+    for (const b of document.querySelectorAll('[data-offer-filter]')) {
+      b.setAttribute('aria-pressed', String(b === btn));
+    }
+    renderDeals(f);
+  });
+}
+
 if (endpointsGrid) {
   for (const o of FREE_OFFERS.filter((item) => item.category === 'endpoint')) {
     endpointsGrid.append(buildOfferCard(o));
   }
 }
+
+if (statOffers) statOffers.textContent = String(FREE_OFFERS.length);
+if (statModels) statModels.textContent = String(ALL_CATALOG.length);
+if (statProviders) statProviders.textContent = String(REGISTRY_PROVIDERS.length);
+if (statNoCard) statNoCard.textContent = String(FREE_OFFERS.filter((o) => o.cardRequired === false).length);
 
 if (providersBody) {
   for (const p of REGISTRY_PROVIDERS) {
@@ -893,11 +956,23 @@ function renderCatalog() {
   });
 
   fmGrid.replaceChildren();
+  if (fmTbody) fmTbody.replaceChildren();
+  if (fmTableWrap) fmTableWrap.hidden = fmViewMode !== 'table';
+  fmGrid.hidden = fmViewMode !== 'cards';
+
   if (!matches.length) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.textContent = 'No models match those filters.';
     fmGrid.append(empty);
+    if (fmTbody) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.textContent = 'No models match those filters.';
+      tr.append(td);
+      fmTbody.append(tr);
+    }
     fmStatus.textContent = '0 models shown.';
     return;
   }
@@ -905,6 +980,88 @@ function renderCatalog() {
   for (const m of matches) {
     const meta = FREE_TYPE_LABELS[m.provider] || { label: 'Free Tier', note: 'Check current pricing and limits on the provider site.' };
     const provInfo = PROVIDER_MAP[m.provider];
+
+    if (fmTbody) {
+      const tr = document.createElement('tr');
+      const tdProv = document.createElement('td');
+      tdProv.textContent = provInfo?.name || m.provider;
+
+      const tdModel = document.createElement('td');
+      const mLink = document.createElement('a');
+      mLink.href = modelDirectUrl(m);
+      mLink.target = '_blank';
+      mLink.rel = 'noopener noreferrer';
+      mLink.style.fontWeight = '700';
+      mLink.textContent = m.name;
+      const mSub = document.createElement('div');
+      mSub.className = 'muted';
+      mSub.style.fontSize = '11px';
+      mSub.style.fontFamily = 'var(--font-mono)';
+      mSub.textContent = m.id;
+      tdModel.append(mLink, mSub);
+
+      const tdFree = document.createElement('td');
+      const fb = document.createElement('span');
+      fb.className = 'badge badge-ok';
+      fb.textContent = meta.label;
+      tdFree.append(fb);
+
+      const tdCtx = document.createElement('td');
+      tdCtx.textContent = fmtCtx(m.context).replace(' ctx', '');
+
+      const tdCaps = document.createElement('td');
+      const capWrap = document.createElement('div');
+      capWrap.className = 'badge-row';
+      const tb = document.createElement('span');
+      tb.className = 'badge badge-info';
+      tb.textContent = modelTierLabel(m);
+      capWrap.append(tb);
+      if (m.tools) {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = 'tools';
+        capWrap.append(b);
+      }
+      if (m.vision) {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = 'vision';
+        capWrap.append(b);
+      }
+      tdCaps.append(capWrap);
+
+      const tdWire = document.createElement('td');
+      const wc = document.createElement('code');
+      wc.textContent = provInfo?.wire || 'openai';
+      tdWire.append(wc);
+
+      const tdAct = document.createElement('td');
+      const actWrap = document.createElement('div');
+      actWrap.className = 'tbl-actions';
+      const oA = document.createElement('a');
+      oA.href = modelDirectUrl(m);
+      oA.target = '_blank';
+      oA.rel = 'noopener noreferrer';
+      oA.className = 'btn-sm btn-primary';
+      oA.textContent = 'Open ↗';
+      const cB = document.createElement('button');
+      cB.type = 'button';
+      cB.className = 'btn-sm';
+      cB.textContent = 'Copy';
+      cB.addEventListener('click', () => copyText(m.id, null, fmStatus, `Copied ${m.id}.`));
+      const aB = document.createElement('button');
+      aB.type = 'button';
+      aB.className = 'btn-sm';
+      aB.title = 'Add to fma.json Config Builder';
+      aB.textContent = '+';
+      aB.addEventListener('click', () => addModelToConfig(m.id));
+      actWrap.append(oA, cB, aB);
+      tdAct.append(actWrap);
+
+      tr.append(tdProv, tdModel, tdFree, tdCtx, tdCaps, tdWire, tdAct);
+      fmTbody.append(tr);
+    }
+
     const card = document.createElement('article');
     card.className = 'model-card';
 
@@ -1001,6 +1158,20 @@ if (fmGrid && cfgModels) {
     chip.addEventListener('click', () => {
       const next = chip.getAttribute('aria-pressed') !== 'true';
       chip.setAttribute('aria-pressed', String(next));
+      renderCatalog();
+    });
+  }
+  if (fmViewTable && fmViewCards) {
+    fmViewTable.addEventListener('click', () => {
+      fmViewMode = 'table';
+      fmViewTable.setAttribute('aria-pressed', 'true');
+      fmViewCards.setAttribute('aria-pressed', 'false');
+      renderCatalog();
+    });
+    fmViewCards.addEventListener('click', () => {
+      fmViewMode = 'cards';
+      fmViewCards.setAttribute('aria-pressed', 'true');
+      fmViewTable.setAttribute('aria-pressed', 'false');
       renderCatalog();
     });
   }

@@ -523,6 +523,63 @@ select:focus, input[type="text"]:focus, input:not([type]):focus {
   color: #ffffff;
 }
 
+/* Live Stats Strip (freeLLM.net style) */
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stat-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.stat-item strong {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #60a5fa;
+  line-height: 1.1;
+}
+
+.stat-item span {
+  font: 600 11px/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.offer-filters {
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  height: auto;
+}
+
+.model-compare-table td {
+  vertical-align: middle;
+}
+
+.model-compare-table .tbl-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 720px) {
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Cards */
 .card {
   background: var(--surface);

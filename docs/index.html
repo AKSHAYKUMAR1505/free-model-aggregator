@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Free Model Aggregator · Offline Workbench</title>
-  <link rel="stylesheet" href="style.css?v=20261225">
-  <script type="module" src="app.mjs?v=2f57401"></script>
+  <link rel="stylesheet" href="style.css?v=20261225-3">
+  <script type="module" src="app.mjs?v=20261225-3"></script>
 </head>
 <body>
   <main class="shell">
@@ -143,6 +143,13 @@
 
     <!-- Tab: Free Models, Providers & Offers (DEFAULT homepage) -->
     <section class="tabpanel" role="tabpanel" id="panel-models" aria-labelledby="tab-models">
+      <div class="stats-strip" id="stats-strip" aria-label="Catalog summary">
+        <div class="stat-item"><strong id="stat-offers">—</strong><span>Trials &amp; Credits</span></div>
+        <div class="stat-item"><strong id="stat-models">—</strong><span>Free Models Listed</span></div>
+        <div class="stat-item"><strong id="stat-providers">—</strong><span>Verified Providers</span></div>
+        <div class="stat-item"><strong id="stat-nocard">—</strong><span>No Card Required</span></div>
+      </div>
+
       <div class="privacy-banner card">
         <strong>Maintained daily · strictly offline.</strong>
         <span id="fm-meta">Verified free AI providers, live OpenRouter <code>:free</code> models, and active free trials/credits — zero tracking, zero keys in browser.</span>
@@ -151,10 +158,17 @@
       <div class="card diff-panel" id="offers-section">
         <div class="card-head">
           <div>
-            <h2>Free Trials &amp; OSS Grants</h2>
-            <p class="muted">Time-limited trials, credits, and open-source grants — eligibility noted on each card.</p>
+            <h2>Cloud Credits, Free Trials &amp; OSS Grants</h2>
+            <p class="muted">Google Cloud $300, AWS up to $200, Azure $200, DigitalOcean $200, Oracle Always Free, plus AI trials and OSS grants — card requirement noted on every card.</p>
           </div>
           <a class="btn-sm" href="https://github.com/AryanPatelx/free-model-aggregator/issues/new?title=Suggest+free+provider+or+offer">+ Suggest a deal ↗</a>
+        </div>
+        <div class="filter-chips offer-filters" role="group" aria-label="Filter deals">
+          <button type="button" class="chip-btn" data-offer-filter="all" aria-pressed="true">All Deals</button>
+          <button type="button" class="chip-btn" data-offer-filter="cloud-credit" aria-pressed="false">Cloud Credits</button>
+          <button type="button" class="chip-btn" data-offer-filter="trial" aria-pressed="false">Free Trials</button>
+          <button type="button" class="chip-btn" data-offer-filter="oss-grant" aria-pressed="false">OSS &amp; Students</button>
+          <button type="button" class="chip-btn" data-offer-filter="nocard" aria-pressed="false">No Card Needed</button>
         </div>
         <div class="model-grid" id="offers-grid"></div>
       </div>
@@ -163,16 +177,16 @@
         <div class="card-head">
           <div>
             <h2>Free API Endpoints &amp; Keys</h2>
-            <p class="muted">Always-free tiers and public endpoints — grab a key and plug them into your coding tool.</p>
+            <p class="muted">Always-free tiers and public endpoints — grab a key and plug them into Claude Code, Cursor, Cline, or OpenCode.</p>
           </div>
         </div>
         <div class="model-grid" id="endpoints-grid"></div>
       </div>
 
-      <h2 class="section-heading" id="models-section">Live OpenRouter <code>:free</code> Models &amp; All 11 Providers</h2>
+      <h2 class="section-heading" id="models-section">Compare Free Models (All 11 Providers)</h2>
       <div class="bar">
         <label class="field" for="fm-search">Search models
-          <input id="fm-search" type="text" placeholder="e.g. glm, llama, gemini, qwen…" autocomplete="off">
+          <input id="fm-search" type="text" placeholder="e.g. glm, deepseek, llama, gemini, qwen…" autocomplete="off">
         </label>
         <label class="field" for="fm-provider">Provider
           <select id="fm-provider">
@@ -193,11 +207,31 @@
         <div class="filter-chips" role="group" aria-label="Capability filters">
           <button type="button" class="chip-btn" id="fm-tools" aria-pressed="false">Tools</button>
           <button type="button" class="chip-btn" id="fm-vision" aria-pressed="false">Vision</button>
+          <button type="button" class="chip-btn" id="fm-view-table" aria-pressed="true">Table</button>
+          <button type="button" class="chip-btn" id="fm-view-cards" aria-pressed="false">Cards</button>
         </div>
       </div>
 
       <p id="fm-status" class="status" role="status"></p>
-      <div class="model-grid" id="fm-grid" aria-live="polite"></div>
+      <div class="card diff-panel" id="fm-table-wrap">
+        <div class="table-wrap">
+          <table class="diff-table model-compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Provider</th>
+                <th scope="col">Model</th>
+                <th scope="col">Free Type</th>
+                <th scope="col">Context</th>
+                <th scope="col">Capabilities</th>
+                <th scope="col">Wire</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="fm-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="model-grid" id="fm-grid" aria-live="polite" hidden></div>
 
       <div class="card diff-panel">
         <div class="card-head">

@@ -244,9 +244,67 @@ export const REGISTRY_PROVIDERS = [
 ];
 export const FREE_OFFERS = [
   {
+    "provider": "Google Cloud Free Trial",
+    "category": "cloud-credit",
+    "badge": "$300 Credits",
+    "credit": "$300",
+    "duration": "90 days",
+    "cardRequired": true,
+    "summary": "$300 in free credits for 90 days across Vertex AI, Compute Engine, Cloud Run, and BigQuery, plus Always Free limits after trial ends.",
+    "url": "https://cloud.google.com/free",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "AWS Free Tier & Credits",
+    "category": "cloud-credit",
+    "badge": "Up to $200",
+    "credit": "Up to $200",
+    "duration": "6–12 mo",
+    "cardRequired": true,
+    "summary": "Initial sign-up credits plus earnable credits via guided tasks for EC2, Lambda, RDS, S3, and Bedrock, alongside Always Free services.",
+    "url": "https://aws.amazon.com/free/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Microsoft Azure Free Account",
+    "category": "cloud-credit",
+    "badge": "$200 Credits",
+    "credit": "$200",
+    "duration": "30 days",
+    "cardRequired": true,
+    "summary": "$200 credit for 30 days on any Azure service (VMs, Azure OpenAI, Storage), plus 12 months of popular services within free caps.",
+    "url": "https://azure.microsoft.com/en-us/free/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "DigitalOcean Free Trial",
+    "category": "cloud-credit",
+    "badge": "$200 Credits",
+    "credit": "$200",
+    "duration": "60 days",
+    "cardRequired": true,
+    "summary": "$200 credit for 60 days for new accounts to deploy Droplets, GPUs, App Platform, and self-hosted AI tools.",
+    "url": "https://www.digitalocean.com/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Oracle Cloud Always Free",
+    "category": "cloud-credit",
+    "badge": "$300 + Always Free",
+    "credit": "$300",
+    "duration": "30 days + Always Free",
+    "cardRequired": true,
+    "summary": "$300 trial credits for 30 days plus permanent Always Free ARM compute VMs and databases (card required for verification).",
+    "url": "https://www.oracle.com/cloud/free/",
+    "verified": "2026-12-25"
+  },
+  {
     "provider": "AWS Quick (Plus Trial)",
     "category": "trial",
     "badge": "30-Day Trial",
+    "credit": "10 agent hrs",
+    "duration": "30 days",
+    "cardRequired": false,
     "summary": "30-day Plus trial with 10 agent hours (~10x Free tier). Check account billing terms before upgrading.",
     "url": "https://aws.amazon.com/quick/",
     "verified": "2026-12-25"
@@ -255,30 +313,53 @@ export const FREE_OFFERS = [
     "provider": "NVIDIA NIM",
     "category": "trial",
     "badge": "Free Credits",
+    "credit": "Trial credits",
+    "duration": "Ongoing",
+    "cardRequired": false,
     "summary": "Free developer API credits across open-weight LLMs on build.nvidia.com. Speed varies by model.",
     "url": "https://build.nvidia.com/",
     "verified": "2026-12-25"
   },
   {
     "provider": "Claude for Open Source — 6 months free",
-    "category": "trial",
+    "category": "oss-grant",
     "badge": "6 Months Free",
+    "credit": "6 mo Pro/Max",
+    "duration": "6 months",
+    "cardRequired": false,
     "summary": "6 months of Claude free. Eligibility: qualifying OSS maintainers (20+ external PR authors) or 100+ merged PRs in 12 months.",
     "url": "https://www.anthropic.com/news",
     "verified": "2026-12-25"
   },
   {
     "provider": "Codex for Open Source — 6 months Pro free",
-    "category": "trial",
+    "category": "oss-grant",
     "badge": "6 Months Pro",
+    "credit": "6 mo Pro",
+    "duration": "6 months",
+    "cardRequired": false,
     "summary": "6 months of ChatGPT Pro / Codex free. Eligibility: qualifying maintainers of widely used open-source projects (manual review).",
     "url": "https://openai.com/form/codex-for-oss/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "GitHub Student Developer Pack",
+    "category": "oss-grant",
+    "badge": "Student Free",
+    "credit": "Copilot + credits",
+    "duration": "While student",
+    "cardRequired": false,
+    "summary": "Free GitHub Copilot Pro, cloud credits, domains, and dev tools for verified students.",
+    "url": "https://education.github.com/pack",
     "verified": "2026-12-25"
   },
   {
     "provider": "FreePi",
     "category": "endpoint",
     "badge": "Free Endpoint",
+    "credit": "Free tier",
+    "duration": "Ongoing",
+    "cardRequired": false,
     "summary": "DeepSeek V4.1 Flash (live-verified via /v1/models) and GLM 5.3 (user-reported unlimited). Anthropic-compatible for Claude Code.",
     "url": "https://freepi.ai/",
     "verified": "2026-12-25"
@@ -287,6 +368,9 @@ export const FREE_OFFERS = [
     "provider": "OpenRouter (:free)",
     "category": "endpoint",
     "badge": "Free API Tier",
+    "credit": "Free slugs",
+    "duration": "Ongoing",
+    "cardRequired": false,
     "summary": "Permanent zero-cost :free model slugs including 1M-context and tool-calling models (rate-limited; refreshed daily below).",
     "url": "https://openrouter.ai/models?max_price=0",
     "verified": "2026-12-25"
@@ -295,8 +379,66 @@ export const FREE_OFFERS = [
     "provider": "Google AI Studio (Gemini API)",
     "category": "endpoint",
     "badge": "Free API Key",
+    "credit": "Free RPM/RPD",
+    "duration": "Ongoing",
+    "cardRequired": false,
     "summary": "Free API key tier for Gemini Flash/Pro models. Check current RPM/RPD limits and data policy in AI Studio.",
     "url": "https://aistudio.google.com/apikey",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Groq",
+    "category": "endpoint",
+    "badge": "Free API Tier",
+    "credit": "Free RPM/TPD",
+    "duration": "Ongoing",
+    "cardRequired": false,
+    "summary": "Ultra-fast LPU inference on open-weight models with a rate-limited free key and no card required.",
+    "url": "https://console.groq.com/keys",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Cerebras",
+    "category": "endpoint",
+    "badge": "Free API Tier",
+    "credit": "Free tier",
+    "duration": "Ongoing",
+    "cardRequired": false,
+    "summary": "High-throughput OpenAI-compatible inference on open-weight models with a free developer tier.",
+    "url": "https://cloud.cerebras.ai/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Cloudflare Workers AI",
+    "category": "endpoint",
+    "badge": "Daily Free Tier",
+    "credit": "Daily neurons",
+    "duration": "Resets daily",
+    "cardRequired": false,
+    "summary": "Daily free neuron allowance running open-source models on Cloudflare's edge via OpenAI-compatible API.",
+    "url": "https://dash.cloudflare.com/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "GitHub Models",
+    "category": "endpoint",
+    "badge": "Free Tier",
+    "credit": "Rate-limited",
+    "duration": "Ongoing",
+    "cardRequired": false,
+    "summary": "Free prototyping access to top models using your GitHub account token — zero card required.",
+    "url": "https://github.com/marketplace/models",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Mistral La Plateforme",
+    "category": "endpoint",
+    "badge": "Free API Tier",
+    "credit": "Experiment tier",
+    "duration": "Ongoing",
+    "cardRequired": false,
+    "summary": "Free experiment API tier for Mistral models with OpenAI-compatible endpoints (check rate limits).",
+    "url": "https://console.mistral.ai/api-keys",
     "verified": "2026-12-25"
   }
 ];

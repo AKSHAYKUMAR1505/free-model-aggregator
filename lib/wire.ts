@@ -646,6 +646,16 @@ export function openAIToGeminiRequest(body: Json, model: string): Json {
     });
     if (declarations.length > 0) out.tools = [{ functionDeclarations: declarations }];
   }
+  const choice = body.tool_choice;
+  if (choice === 'none' || choice === 'auto' || choice === 'required') {
+    const mode = choice === 'required' ? 'ANY' : choice.toUpperCase();
+    out.toolConfig = { functionCallingConfig: { mode } };
+  } else if (isRecord(choice) && choice.type === 'function' && isRecord(choice.function)) {
+    const name = choice.function.name;
+    if (typeof name === 'string' && name.trim()) {
+      out.toolConfig = { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: [name] } };
+    }
+  }
   return out;
 }
 

@@ -190,6 +190,8 @@ Thank you to everyone who has contributed fixes, tests, and documentation:
 
 @airwaves913 · @AKSHAYKUMAR1505 · @amanpandey9096 · @Amritanshu355 · @AnkitPorwal04 · @devoleve · @Eljees · @EwertonLealBR · @hunkyukang · @IamWasee · @k9ddo · @Mahdere2 · @MalcolmChen97 · @MancheelaNithinkumar · @memostudycode · @ohi07 · @prabhusatwika · @prascli · @Satyam810 · @semih-aydin · @senarais · @syrah09 · @viftode4 — plus `nightlab-agent` (automated)
 
+If this project helps you, feel free to leave a star on GitHub.
+
 ## Maintenance & History
 
 This MIT-licensed project started as an AI-assisted [make.fun entry](https://make.fun/bounty/free-model-aggregator-01) and continues with AI-assisted maintenance — patches are reviewed and tested with offline regression suites, and contributors are asked to disclose AI assistance in pull requests. The original contest harness in `main.ts` requires `MAKEFUN_PROMPT_FILE` and contest provider endpoints; the CLI, proxy, and browser playground work independently.

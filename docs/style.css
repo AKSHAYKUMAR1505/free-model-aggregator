@@ -620,6 +620,190 @@ textarea:focus-visible {
   font-size: inherit;
 }
 
+/* v0.4.1 additions: Header nav, failover strip, Free Models & Config Builder */
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.header-links .star-link {
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.header-links .star-link:hover {
+  background: var(--accent-hover);
+  color: var(--accent-text);
+}
+
+.flow-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0 0 22px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.flow-node {
+  flex: 1 1 150px;
+  min-width: 145px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: var(--shadow);
+}
+
+.flow-node strong {
+  font-size: 13px;
+}
+
+.flow-node span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.flow-accent {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.flow-warn {
+  border-color: var(--status-warn);
+  background: var(--status-warn-bg);
+}
+
+.flow-ok {
+  border-color: var(--status-ok);
+  background: var(--status-ok-bg);
+}
+
+.flow-arrow {
+  align-self: center;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+}
+
+.chip-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: 600 13px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.chip-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.model-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow);
+}
+
+.model-card h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.model-id {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-code);
+  color: var(--text-muted);
+}
+
+.badge-ok {
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+.badge-info {
+  background: var(--status-info-bg);
+  color: var(--status-info);
+}
+
+.model-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.card-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cfg-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cfg-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cfg-cmd {
+  margin-top: 10px;
+  flex: 0 0 auto;
+}
+
 /* Footer */
 .site-footer {
   margin-top: 24px;

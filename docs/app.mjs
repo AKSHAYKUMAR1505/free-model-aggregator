@@ -5,6 +5,7 @@ import {
   anthropicSSEToOpenAI,
   geminiSSEToOpenAI,
 } from './wire.mjs';
+import { FREE_MODELS, FREE_MODELS_UPDATED } from './free-models.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -659,5 +660,223 @@ for (const btn of document.querySelectorAll('[data-copy-target]')) {
         btn.textContent = prev;
       }, 1400);
     }
+  });
+}
+
+// Tab: Free Models Catalog + Interactive fma.json Config Builder (strictly offline)
+const CURATED_MODELS = [
+  { id: 'ollama/qwen2.5-coder:7b', provider: 'ollama', name: 'Ollama: Qwen 2.5 Coder 7B (local)', context: 32768, tools: true, vision: false },
+  { id: 'ollama/llama3.2', provider: 'ollama', name: 'Ollama: Llama 3.2 (local)', context: 131072, tools: true, vision: false },
+  { id: 'lmstudio/local-model', provider: 'lmstudio', name: 'LM Studio: Loaded local model', context: null, tools: null, vision: null },
+  { id: 'groq/llama-3.3-70b-versatile', provider: 'groq', name: 'Groq: Llama 3.3 70B Versatile', context: 131072, tools: true, vision: false },
+  { id: 'cerebras/llama-3.3-70b', provider: 'cerebras', name: 'Cerebras: Llama 3.3 70B', context: 131072, tools: true, vision: false },
+  { id: 'mistral/mistral-small-latest', provider: 'mistral', name: 'Mistral: Small Latest', context: 131072, tools: true, vision: false },
+  { id: 'gemini/gemini-2.5-flash', provider: 'gemini', name: 'Gemini: 2.5 Flash', context: 1048576, tools: true, vision: true },
+];
+
+const ALL_CATALOG = [...FREE_MODELS, ...CURATED_MODELS];
+const DEFAULT_CFG_MODELS = [
+  'ollama/qwen2.5-coder:7b',
+  ...(FREE_MODELS.slice(0, 2).map((m) => m.id)),
+  'groq/llama-3.3-70b-versatile',
+  'gemini/gemini-2.5-flash',
+];
+
+const fmMeta = $('fm-meta');
+const fmSearch = $('fm-search');
+const fmProvider = $('fm-provider');
+const fmTools = $('fm-tools');
+const fmVision = $('fm-vision');
+const fmStatus = $('fm-status');
+const fmGrid = $('fm-grid');
+
+const cfgStrategy = $('cfg-strategy');
+const cfgPort = $('cfg-port');
+const cfgProviders = $('cfg-providers');
+const cfgModels = $('cfg-models');
+const cfgOutput = $('cfg-output');
+const cfgCmd = $('cfg-cmd');
+const cfgStatus = $('cfg-status');
+const cfgCopy = $('cfg-copy');
+const cfgCopyCmd = $('cfg-copy-cmd');
+const cfgDownload = $('cfg-download');
+const cfgReset = $('cfg-reset');
+
+if (fmMeta) {
+  fmMeta.textContent = `Snapshot updated ${FREE_MODELS_UPDATED} from OpenRouter's public :free catalog (${FREE_MODELS.length} models), plus 6 local/opt-in free-tier providers. Zero network calls in this tab.`;
+}
+
+function fmtCtx(n) {
+  if (!Number.isFinite(n) || n <= 0) return 'ctx varies';
+  if (n >= 1000000) return `${Math.round(n / 100000) / 10}M ctx`;
+  return `${Math.round(n / 1000)}K ctx`;
+}
+
+function getSelectedCfgModels() {
+  return [...new Set(cfgModels.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean))];
+}
+
+function renderConfig() {
+  const models = getSelectedCfgModels();
+  const strategy = cfgStrategy.value === 'order' ? 'order' : 'fastest';
+  const rawPort = Number(cfgPort.value.trim());
+  const port = Number.isInteger(rawPort) && rawPort >= 0 && rawPort <= 65535 ? rawPort : 4141;
+  const aliases = {};
+  if (models.length) {
+    aliases.auto = models;
+    aliases.fast = models.slice(0, 2);
+    const coding = models.filter((id) => /coder|glm|llama|gemini|intellect|qwen/i.test(id));
+    if (coding.length) aliases.coding = coding;
+  }
+  const config = { host: '127.0.0.1', port, strategy, timeout: 30000, models, aliases };
+  cfgOutput.value = JSON.stringify(config, null, 2);
+  cfgCmd.textContent = `fma serve --config fma.json --strategy ${strategy}${port !== 4141 ? ` --port ${port}` : ''}`;
+
+  cfgProviders.replaceChildren();
+  for (const id of models) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-sm';
+    btn.textContent = `${id} ×`;
+    btn.title = `Remove ${id}`;
+    btn.addEventListener('click', () => {
+      cfgModels.value = getSelectedCfgModels().filter((m) => m !== id).join('\n');
+      renderConfig();
+    });
+    cfgProviders.append(btn);
+  }
+}
+
+function addModelToConfig(id) {
+  const current = getSelectedCfgModels();
+  if (current.includes(id)) {
+    fmStatus.className = 'status';
+    fmStatus.textContent = `${id} is already in your fma.json list.`;
+    return;
+  }
+  cfgModels.value = [...current, id].join('\n');
+  renderConfig();
+  fmStatus.className = 'status';
+  fmStatus.textContent = `Added ${id} to Config Builder.`;
+}
+
+function renderCatalog() {
+  const q = fmSearch.value.trim().toLowerCase();
+  const prov = fmProvider.value;
+  const needTools = fmTools.getAttribute('aria-pressed') === 'true';
+  const needVision = fmVision.getAttribute('aria-pressed') === 'true';
+
+  const matches = ALL_CATALOG.filter((m) => {
+    if (prov !== 'all' && m.provider !== prov) return false;
+    if (needTools && m.tools !== true) return false;
+    if (needVision && m.vision !== true) return false;
+    if (q && !`${m.id} ${m.name} ${m.provider}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  fmGrid.replaceChildren();
+  if (!matches.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No models match those filters.';
+    fmGrid.append(empty);
+    fmStatus.textContent = '0 models shown.';
+    return;
+  }
+
+  for (const m of matches) {
+    const card = document.createElement('article');
+    card.className = 'model-card';
+    const title = document.createElement('h3');
+    title.textContent = m.name;
+    const idEl = document.createElement('div');
+    idEl.className = 'model-id';
+    idEl.textContent = m.id;
+    const badges = document.createElement('div');
+    badges.className = 'badge-row';
+
+    const ctx = document.createElement('span');
+    ctx.className = 'badge';
+    ctx.textContent = fmtCtx(m.context);
+    badges.append(ctx);
+
+    const provBadge = document.createElement('span');
+    provBadge.className = 'badge badge-info';
+    provBadge.textContent = m.provider;
+    badges.append(provBadge);
+
+    if (m.tools === true) {
+      const b = document.createElement('span');
+      b.className = 'badge badge-ok';
+      b.textContent = 'tools';
+      badges.append(b);
+    }
+    if (m.vision === true) {
+      const b = document.createElement('span');
+      b.className = 'badge badge-ok';
+      b.textContent = 'vision';
+      badges.append(b);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'model-actions';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn-sm';
+    copyBtn.textContent = 'Copy ID';
+    copyBtn.addEventListener('click', () => copyText(m.id, null, fmStatus, `Copied ${m.id}.`));
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn-sm btn-primary';
+    addBtn.textContent = '+ Add to config';
+    addBtn.addEventListener('click', () => addModelToConfig(m.id));
+
+    actions.append(copyBtn, addBtn);
+    card.append(title, idEl, badges, actions);
+    fmGrid.append(card);
+  }
+  fmStatus.className = 'status';
+  fmStatus.textContent = `Showing ${matches.length} of ${ALL_CATALOG.length} models.`;
+}
+
+if (fmGrid && cfgModels) {
+  cfgModels.value = DEFAULT_CFG_MODELS.join('\n');
+  renderConfig();
+  renderCatalog();
+
+  fmSearch.addEventListener('input', renderCatalog);
+  fmProvider.addEventListener('change', renderCatalog);
+  for (const chip of [fmTools, fmVision]) {
+    chip.addEventListener('click', () => {
+      const next = chip.getAttribute('aria-pressed') !== 'true';
+      chip.setAttribute('aria-pressed', String(next));
+      renderCatalog();
+    });
+  }
+
+  cfgStrategy.addEventListener('change', renderConfig);
+  cfgPort.addEventListener('input', renderConfig);
+  cfgModels.addEventListener('input', renderConfig);
+  cfgReset.addEventListener('click', () => {
+    cfgModels.value = DEFAULT_CFG_MODELS.join('\n');
+    cfgStrategy.value = 'fastest';
+    cfgPort.value = '4141';
+    renderConfig();
+    cfgStatus.className = 'status';
+    cfgStatus.textContent = 'Reset to default models.';
+  });
+  cfgCopy.addEventListener('click', () => copyText(cfgOutput.value, cfgOutput, cfgStatus, 'Copied fma.json.'));
+  cfgCopyCmd.addEventListener('click', () => copyText(cfgCmd.textContent, null, cfgStatus, 'Copied serve command.'));
+  cfgDownload.addEventListener('click', () => {
+    const blob = new Blob([cfgOutput.value + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'fma.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    cfgStatus.className = 'status';
+    cfgStatus.textContent = 'Downloaded fma.json.';
   });
 }

@@ -1,6 +1,13 @@
 import { isRecord } from './record.mjs';
 const FIXED_OPENAI_CREATED = 1767225600;
 const FIXED_ANTHROPIC_CREATED_AT = '2026-01-01T00:00:00Z';
+function normalizeStopSequences(stop) {
+    if (typeof stop === 'string') return stop.length > 0 ? [
+        stop
+    ] : [];
+    if (Array.isArray(stop)) return stop.filter((s)=>typeof s === 'string' && s.length > 0);
+    return [];
+}
 export function openAIModelList(models) {
     return {
         object: 'list',
@@ -367,10 +374,8 @@ export function openAIToAnthropicRequest(body, model) {
     if (systemParts.length > 0) out.system = systemParts.join('\n');
     if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) out.temperature = body.temperature;
     if (typeof body.top_p === 'number' && Number.isFinite(body.top_p)) out.top_p = body.top_p;
-    if (typeof body.stop === 'string') out.stop_sequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) out.stop_sequences = body.stop;
+    const stopSequences = normalizeStopSequences(body.stop);
+    if (stopSequences.length > 0) out.stop_sequences = stopSequences;
     if (Array.isArray(body.tools)) {
         const tools = body.tools.flatMap((raw)=>{
             if (!isRecord(raw) || !isRecord(raw.function) || typeof raw.function.name !== 'string') return [];
@@ -738,10 +743,8 @@ export function openAIToGeminiRequest(body, model) {
     if (typeof body.seed === 'number' && Number.isFinite(body.seed)) generationConfig.seed = body.seed;
     if (typeof body.frequency_penalty === 'number' && Number.isFinite(body.frequency_penalty)) generationConfig.frequencyPenalty = body.frequency_penalty;
     if (typeof body.presence_penalty === 'number' && Number.isFinite(body.presence_penalty)) generationConfig.presencePenalty = body.presence_penalty;
-    if (typeof body.stop === 'string') generationConfig.stopSequences = [
-        body.stop
-    ];
-    else if (Array.isArray(body.stop) && body.stop.length > 0) generationConfig.stopSequences = body.stop;
+    const stopSequences = normalizeStopSequences(body.stop);
+    if (stopSequences.length > 0) generationConfig.stopSequences = stopSequences;
     const format = isRecord(body.response_format) ? body.response_format.type : undefined;
     if (format === 'json_object' || format === 'json_schema' || body.json === true) generationConfig.responseMimeType = 'application/json';
     if (Object.keys(generationConfig).length > 0) out.generationConfig = generationConfig;

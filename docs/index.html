@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Free Model Aggregator · Offline Workbench</title>
-  <link rel="stylesheet" href="style.css?v=20261225-3">
-  <script type="module" src="app.mjs?v=20261225-3"></script>
+  <link rel="stylesheet" href="style.css?v=20261225-4">
+  <script type="module" src="app.mjs?v=20261225-4"></script>
 </head>
 <body>
   <main class="shell">
@@ -28,12 +28,10 @@
     <div class="hero-split">
       <div class="hero-left">
         <h1><span class="accent-red">Stop</span> paying<br>for AI APIs.</h1>
-        <p>Use free trials, credits, and open endpoints instead.</p>
-        <a class="hero-cta-primary" href="#offers-section">Browse free alternatives</a>
-        <div class="intent-switcher" role="group" aria-label="What are you looking for?">
-          <button type="button" class="intent-btn active" data-jump="#offers-section">Free Trials</button>
-          <button type="button" class="intent-btn" data-jump="#endpoints-section">Free API Keys</button>
-          <button type="button" class="intent-btn" data-jump="#models-section">Free Models</button>
+        <p>What do you want to check today?</p>
+        <div class="hero-cta-row">
+          <a class="hero-cta-primary" href="#offers-section">Free Trials &amp; Credits</a>
+          <a class="hero-cta-secondary" href="#models-section">Free Models &amp; APIs</a>
         </div>
       </div>
 
@@ -149,11 +147,7 @@
         <div class="stat-item"><strong id="stat-providers">—</strong><span>Verified Providers</span></div>
         <div class="stat-item"><strong id="stat-nocard">—</strong><span>No Card Required</span></div>
       </div>
-
-      <div class="privacy-banner card">
-        <strong>Maintained daily · strictly offline.</strong>
-        <span id="fm-meta">Verified free AI providers, live OpenRouter <code>:free</code> models, and active free trials/credits — zero tracking, zero keys in browser.</span>
-      </div>
+      <p id="fm-meta" class="muted" style="margin:0 0 18px;font-size:12.5px;text-align:center;"></p>
 
       <div class="card diff-panel" id="offers-section">
         <div class="card-head">

@@ -417,6 +417,19 @@ function sseDecoder(): (chunk?: Uint8Array) => string {
   };
 }
 
+// SSE combines the data fields of each event with a newline between values.
+function sseData(frame: string): string | null {
+  const values: string[] = [];
+  for (const line of frame.split('\n')) {
+    if (line === 'data') values.push('');
+    else if (line.startsWith('data:')) {
+      const value = line.slice(5);
+      values.push(value.startsWith(' ') ? value.slice(1) : value);
+    }
+  }
+  return values.length ? values.join('\n') : null;
+}
+
 /**
  * An Anthropic Messages SSE stream as canonical Chat Completions SSE text (terminated by [DONE]),
  * with the usage chunk OpenAI's stream_options.include_usage adds at the end.
@@ -457,13 +470,7 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
       while (at !== -1) {
         const frame = buffer.slice(0, at);
         buffer = buffer.slice(at + 2);
-        let payload: string | null = null;
-        let eventName = '';
-        for (const line of frame.split('\n')) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith('event:')) eventName = trimmed.slice(6).trim();
-          else if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
-        }
+        const payload = sseData(frame);
         if (payload === null || payload === '') {
           at = buffer.indexOf('\n\n');
           continue;
@@ -712,11 +719,7 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
       while (at !== -1) {
         const frame = buffer.slice(0, at);
         buffer = buffer.slice(at + 2);
-        let payload: string | null = null;
-        for (const line of frame.split('\n')) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith('data:')) payload = trimmed.slice(5).trim();
-        }
+        const payload = sseData(frame);
         if (payload === null || payload === '') {
           at = buffer.indexOf('\n\n');
           continue;
@@ -862,74 +865,71 @@ export async function* anthropicEventsFromOpenAI(upstream: ReadableStream<Uint8A
   /** One SSE frame's lines as Anthropic events, mutating the stream's state. */
   const eventsOfFrame = (frame: string): string[] => {
     const out: string[] = [];
-    for (const line of frame.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const payload = trimmed.slice(5).trim();
-      if (payload === '[DONE]') {
-        out.push(...startEvents(), ...finishEvents(pendingStop ?? 'end_turn'));
-        break;
-      }
-      let chunk: unknown;
-      try {
-        chunk = JSON.parse(payload);
-      } catch {
-        continue;
-      }
-      if (!isRecord(chunk)) continue;
-      if (isRecord(chunk.usage)) {
-        inputTokens = numberOrZero(chunk.usage.prompt_tokens);
-        outputTokens = numberOrZero(chunk.usage.completion_tokens);
-      }
-      const choices = Array.isArray(chunk.choices) ? chunk.choices : [];
-      const choice = isRecord(choices[0]) ? choices[0] : null;
-      if (choice === null) continue;
-      const delta = isRecord(choice.delta) ? choice.delta : {};
-      out.push(...startEvents());
-      if (typeof delta.content === 'string' && delta.content !== '') {
-        if (textIndex === -1) {
-          textIndex = nextIndex;
-          nextIndex += 1;
-          out.push(sseEvent('content_block_start', { type: 'content_block_start', index: textIndex, content_block: { type: 'text', text: '' } }));
-        }
-        out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index: textIndex, delta: { type: 'text_delta', text: delta.content } }));
-      }
-      const calls = Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
-      for (const call of calls) {
-        if (!isRecord(call)) continue;
-        const upstreamIndex = typeof call.index === 'number' ? call.index : toolIndexes.size;
-        let index = toolIndexes.get(upstreamIndex);
-        if (index === undefined) {
-          if (textIndex !== -1) {
-            out.push(sseEvent('content_block_stop', { type: 'content_block_stop', index: textIndex }));
-            textIndex = -1;
-          }
-          index = nextIndex;
-          nextIndex += 1;
-          toolIndexes.set(upstreamIndex, index);
-          const fn = isRecord(call.function) ? call.function : {};
-          out.push(
-            sseEvent('content_block_start', {
-              type: 'content_block_start',
-              index,
-              content_block: {
-                type: 'tool_use',
-                id: typeof call.id === 'string' && call.id !== '' ? call.id : `toolu_${index}`,
-                name: typeof fn.name === 'string' ? fn.name : '',
-                input: {},
-              },
-            }),
-          );
-        }
-        const fn = isRecord(call.function) ? call.function : {};
-        if (typeof fn.arguments === 'string' && fn.arguments !== '') {
-          out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: fn.arguments } }));
-        }
-      }
-      // Hold the stop reason until the stream's last chunk (the usage one) and [DONE] have arrived: OpenAI
-      // sends the usage after the finish_reason, and Anthropic's message_delta carries the output tokens.
-      if (choice.finish_reason !== null && choice.finish_reason !== undefined) pendingStop = stopReasonOf(choice.finish_reason);
+    const payload = sseData(frame);
+    if (payload === null || payload === '') return out;
+    if (payload.trim() === '[DONE]') {
+      out.push(...startEvents(), ...finishEvents(pendingStop ?? 'end_turn'));
+      return out;
     }
+    let chunk: unknown;
+    try {
+      chunk = JSON.parse(payload);
+    } catch {
+      return out;
+    }
+    if (!isRecord(chunk)) return out;
+    if (isRecord(chunk.usage)) {
+      inputTokens = numberOrZero(chunk.usage.prompt_tokens);
+      outputTokens = numberOrZero(chunk.usage.completion_tokens);
+    }
+    const choices = Array.isArray(chunk.choices) ? chunk.choices : [];
+    const choice = isRecord(choices[0]) ? choices[0] : null;
+    if (choice === null) return out;
+    const delta = isRecord(choice.delta) ? choice.delta : {};
+    out.push(...startEvents());
+    if (typeof delta.content === 'string' && delta.content !== '') {
+      if (textIndex === -1) {
+        textIndex = nextIndex;
+        nextIndex += 1;
+        out.push(sseEvent('content_block_start', { type: 'content_block_start', index: textIndex, content_block: { type: 'text', text: '' } }));
+      }
+      out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index: textIndex, delta: { type: 'text_delta', text: delta.content } }));
+    }
+    const calls = Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
+    for (const call of calls) {
+      if (!isRecord(call)) continue;
+      const upstreamIndex = typeof call.index === 'number' ? call.index : toolIndexes.size;
+      let index = toolIndexes.get(upstreamIndex);
+      if (index === undefined) {
+        if (textIndex !== -1) {
+          out.push(sseEvent('content_block_stop', { type: 'content_block_stop', index: textIndex }));
+          textIndex = -1;
+        }
+        index = nextIndex;
+        nextIndex += 1;
+        toolIndexes.set(upstreamIndex, index);
+        const fn = isRecord(call.function) ? call.function : {};
+        out.push(
+          sseEvent('content_block_start', {
+            type: 'content_block_start',
+            index,
+            content_block: {
+              type: 'tool_use',
+              id: typeof call.id === 'string' && call.id !== '' ? call.id : `toolu_${index}`,
+              name: typeof fn.name === 'string' ? fn.name : '',
+              input: {},
+            },
+          }),
+        );
+      }
+      const fn = isRecord(call.function) ? call.function : {};
+      if (typeof fn.arguments === 'string' && fn.arguments !== '') {
+        out.push(sseEvent('content_block_delta', { type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: fn.arguments } }));
+      }
+    }
+    // Hold the stop reason until the stream's last chunk (the usage one) and [DONE] have arrived: OpenAI
+    // sends the usage after the finish_reason, and Anthropic's message_delta carries the output tokens.
+    if (choice.finish_reason !== null && choice.finish_reason !== undefined) pendingStop = stopReasonOf(choice.finish_reason);
     return out;
   };
 

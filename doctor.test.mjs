@@ -128,3 +128,16 @@ test('runDoctor handles unknown providers gracefully and formatDoctor handles em
   assert.match(report[0].error, /Unknown provider/);
   assert.equal(formatDoctor([]), 'No providers checked.');
 });
+
+test('runDoctor redacts x-goog-api-key headers and key= query values even when not in env', async () => {
+  const echoed = 'AIzaSyECHOED-KEY-NOT-IN-ENV-424242';
+  const request = async () => {
+    throw new Error(`upstream echoed x-goog-api-key: ${echoed} and ?key=${echoed}&alt=json`);
+  };
+  const report = await runDoctor({ sources: ['gemini'], request, env: { GEMINI_API_KEY: SECRET_GM } });
+  const error = report.find((r) => r.id === 'gemini').error;
+  assert.equal(error.includes(echoed), false);
+  assert.match(error, /x-goog-api-key: \[redacted\]/);
+  assert.match(error, /\?key=\[redacted\]&alt=json/);
+  assert.equal(JSON.stringify(report).includes(echoed), false);
+});

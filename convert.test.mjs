@@ -142,6 +142,41 @@ test('a streamed Gemini prompt block survives a trailing usage frame', async () 
   assert.equal(chunk.choices[0].finish_reason, 'content_filter');
   assert.equal(chunk.usage.prompt_tokens, 4);
 });
+test('an Anthropic stream error preserves partial text and prevents a normal ending', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const frames = [
+    {type: 'content_block_delta', index: 0, delta: {type: 'text_delta', text: 'partial'}},
+    {type: 'message_delta', delta: {stop_reason: 'end_turn'}},
+    {type: 'error', error: {type: 'overloaded_error', message: 'Busy'}},
+    {type: 'content_block_delta', index: 0, delta: {type: 'text_delta', text: 'too late'}},
+  ];
+  const stream = new Response(frames.map(body => 'data: ' + JSON.stringify(body) + '\n\n').join('')).body;
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of anthropicSSEToOpenAI(stream, 'demo')) chunks.push(chunk);
+  }, /overloaded_error.*Busy/);
+  const events = chunks.join('').trim().split('\n\n');
+  assert.ok(!events.includes('data: [DONE]'));
+  const [role, text, failure, ...later] = events.map(event => JSON.parse(event.slice(6)));
+  assert.equal(role.choices[0].delta.role, 'assistant');
+  assert.equal(text.choices[0].delta.content, 'partial');
+  assert.equal(text.choices[0].finish_reason, null);
+  assert.deepEqual(failure, {error: {type: 'api_error', code: 'overloaded_error', message: 'Busy'}});
+  assert.deepEqual(later, []);
+  assert.equal(stream.locked, false);
+});
+test('an initial Anthropic error event has safe defaults and emits no assistant chunk', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const stream = new Response('event: error\ndata: {"error":{}}\n\n').body;
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of anthropicSSEToOpenAI(stream, 'demo')) chunks.push(chunk);
+  }, /Anthropic stream failed/);
+  assert.equal(chunks.length, 1);
+  assert.deepEqual(JSON.parse(chunks[0].slice(6)), {
+    error: {type: 'api_error', code: 'stream_error', message: 'Anthropic stream failed'},
+  });
+});
 test('a Gemini stream error after partial text surfaces the error instead of finishing normally', async () => {
   const frames = [
     {candidates: [{content: {parts: [{text: 'The answer is'}]}}]},
@@ -294,6 +329,65 @@ test('single stop string and stop array survive both OpenAI conversions', () => 
   assert.equal(arrGemini.status, 0, arrGemini.stderr);
   assert.deepEqual(JSON.parse(arrGemini.stdout).generationConfig.stopSequences, ['END', 'DONE']);
 });
+
+test('empty stop strings are omitted in both OpenAI conversions', () => {
+  const emptyAnthropic = run('openai-to-anthropic', {...chat, stop: ''});
+  assert.equal(emptyAnthropic.status, 0, emptyAnthropic.stderr);
+  assert.equal(JSON.parse(emptyAnthropic.stdout).stop_sequences, undefined);
+
+  const emptyGemini = run('openai-to-gemini', {...chat, stop: ''});
+  assert.equal(emptyGemini.status, 0, emptyGemini.stderr);
+  assert.equal(JSON.parse(emptyGemini.stdout).generationConfig?.stopSequences, undefined);
+
+  const mixedAnthropic = run('openai-to-anthropic', {...chat, stop: ['', 'END', '']});
+  assert.equal(mixedAnthropic.status, 0, mixedAnthropic.stderr);
+  assert.deepEqual(JSON.parse(mixedAnthropic.stdout).stop_sequences, ['END']);
+
+  const mixedGemini = run('openai-to-gemini', {...chat, stop: ['', 'END', '']});
+  assert.equal(mixedGemini.status, 0, mixedGemini.stderr);
+  assert.deepEqual(JSON.parse(mixedGemini.stdout).generationConfig.stopSequences, ['END']);
+});
+for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+  test(route + ' converts a string image_url like the object form', () => {
+    const url = 'data:image/png;base64,iVBORw0KGgo=';
+    const ask = image_url => run(route, {
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image_url', image_url }] }],
+    });
+    const asString = ask(url);
+    assert.equal(asString.status, 0, asString.stderr);
+    const body = JSON.parse(asString.stdout);
+    const image = route === 'openai-to-anthropic' ? body.messages[0].content[1] : body.contents[0].parts[1];
+    assert.deepEqual(image, route === 'openai-to-anthropic'
+      ? { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }
+      : { inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgo=' } });
+    assert.deepEqual(body, JSON.parse(ask({ url }).stdout));
+  });
+}
+
+test('a remote string image_url becomes an Anthropic URL source and is rejected for Gemini', () => {
+  const remoteUrl = 'https://example.org/secret-path.png';
+  const input = { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: remoteUrl }] }] };
+  const anthropic = run('openai-to-anthropic', input);
+  assert.equal(anthropic.status, 0, anthropic.stderr);
+  assert.deepEqual(JSON.parse(anthropic.stdout).messages[0].content, [
+    { type: 'image', source: { type: 'url', url: remoteUrl } },
+  ]);
+  const gemini = run('openai-to-gemini', input);
+  assert.equal(gemini.status, 1);
+  assert.equal(gemini.stdout, '');
+  assert.doesNotMatch(gemini.stderr, /secret-path|example\.org/);
+});
+
+test('an empty or non-string image_url adds no image', () => {
+  for (const image_url of ['', 7, null, {}, { url: '' }]) {
+    const result = run('openai-to-anthropic', {
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'look' }, { type: 'image_url', image_url }] }],
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).messages[0].content, [{ type: 'text', text: 'look' }]);
+  }
+});
+
 test('openai-to-gemini rejects remote image URLs without leaking them and keeps data URLs', () => {
   const remoteUrl = 'https://example.org/secret-path.png';
   const remote = run('openai-to-gemini', {
@@ -315,7 +409,28 @@ test('openai-to-gemini rejects remote image URLs without leaking them and keeps 
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).contents[0].parts[0].inlineData.mimeType, 'image/png');
 });
+test('openai-to-gemini rejects empty inline image data', () => {
+  const result = run('openai-to-gemini', {
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Describe the image' },
+          {
+            type: 'image_url',
+            image_url: {
+              url: 'data:image/png;base64,',
+            },
+          },
+        ],
+      },
+    ],
+  });
 
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /empty.*image|image.*empty/i);
+});
 test('openai-to-gemini keeps the requested candidate count alongside temperature', () => {
   const result = run('openai-to-gemini', { ...chat, n: 3, temperature: 0.4 });
   assert.equal(result.status, 0, result.stderr);
@@ -497,6 +612,40 @@ test('Anthropic stream reports the same token total as JSON just before [DONE]',
     assert.equal(expected.total_tokens, total_tokens);
     assert.deepEqual(chunks.at(-1).usage, expected);
     assert.ok(chunks.slice(0, -1).every(chunk => !chunk.usage));
+  }
+});
+
+test('Anthropic JSON and stream include cache input tokens exactly once', async t => {
+  const { anthropicSSEToOpenAI, anthropicToOpenAIResponse } = await import('./lib/wire.ts');
+  for (const [name, startUsage, deltaUsage, prompt, completion] of [
+    ['cache read and write', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { output_tokens: 2 }, 15, 2],
+    ['cache read only', { cache_read_input_tokens: 7 }, { output_tokens: 2 }, 7, 2],
+    ['cache write only', { cache_creation_input_tokens: 5 }, { output_tokens: 2 }, 5, 2],
+    ['explicit zero and omitted fields', { input_tokens: 0, cache_read_input_tokens: 0 }, {}, 0, 0],
+    ['cumulative counts repeated', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7, output_tokens: 2 }, 15, 2],
+    ['updated partial counts', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: 4, cache_read_input_tokens: 0, output_tokens: 2 }, 9, 2],
+    ['nullable delta counters', { input_tokens: 3, cache_creation_input_tokens: 5, cache_read_input_tokens: 7 }, { input_tokens: null, cache_creation_input_tokens: null, cache_read_input_tokens: null, output_tokens: 2 }, 15, 2],
+  ]) {
+    await t.test(name, async sub => {
+      const expected = { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion };
+      const usage = { ...startUsage, ...Object.fromEntries(Object.entries(deltaUsage).filter(([, value]) => value != null)) };
+      await sub.test('JSON', () => assert.deepEqual(anthropicToOpenAIResponse({ usage }, 'demo').usage, expected));
+
+      const events = [
+        { type: 'message_start', message: { usage: startUsage } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hi' } },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: deltaUsage },
+        { type: 'message_stop' },
+      ];
+      const body = events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
+      let output = '';
+      for await (const chunk of anthropicSSEToOpenAI(new Blob([body]).stream(), 'demo')) output += chunk;
+      const frames = output.split('\n\n').filter(Boolean);
+      assert.equal(frames.pop(), 'data: [DONE]');
+      const chunks = frames.map(frame => JSON.parse(frame.slice(6)));
+      assert.deepEqual(chunks.at(-1).usage, expected);
+      assert.ok(chunks.slice(0, -1).every(chunk => !chunk.usage));
+    });
   }
 });
 

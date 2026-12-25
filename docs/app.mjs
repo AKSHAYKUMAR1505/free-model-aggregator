@@ -965,3 +965,15 @@ if (fmGrid && cfgModels) {
     cfgStatus.textContent = 'Downloaded fma.json.';
   });
 }
+
+// 3-way intent switcher in hero (Free Trials | Free API Keys | Free Models)
+const intentButtons = [...document.querySelectorAll('.intent-btn[data-jump]')];
+for (const btn of intentButtons) {
+  btn.addEventListener('click', () => {
+    for (const b of intentButtons) b.classList.toggle('active', b === btn);
+    const modelsTab = $('tab-models');
+    if (modelsTab) activateTab(modelsTab);
+    const target = document.querySelector(btn.getAttribute('data-jump'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}

@@ -162,16 +162,18 @@ export function providerChatUrl(source, model, stream = false) {
   return provider.base + '/chat/completions';
 }
 
-export async function discoverModels(source, { request = fetch, env = process.env, timeout = 12000 } = {}) {
-  const provider = getProvider(source);
+const MAX_GEMINI_PAGES = 100;
+
+async function catalogPage(source, url, { request, env, signal }) {
   const key = providerKey(source, env);
   let res;
   try {
-    res = await request(providerModelsUrl(source), {
+    signal.throwIfAborted();
+    res = await request(url, {
       method: 'GET',
       headers: providerHeaders(source, env),
       redirect: 'error',
-      signal: AbortSignal.timeout(timeout),
+      signal,
     });
   } catch (err) {
     throw new Error(`${source} catalog request failed: ${redact(err?.message ?? err, key)}`);
@@ -195,10 +197,32 @@ export async function discoverModels(source, { request = fetch, env = process.en
   if (body.error) {
     throw new Error(`${source} catalog returned an error envelope`);
   }
+  return body;
+}
+
+export async function discoverModels(source, { request = fetch, env = process.env, timeout = 12000 } = {}) {
+  const provider = getProvider(source);
+  const url = providerModelsUrl(source);
+  const options = { request, env, signal: AbortSignal.timeout(timeout) };
+  let body = await catalogPage(source, url, options);
 
   if (provider.wire === 'gemini') {
-    if (!Array.isArray(body.models)) throw new Error(`${source} catalog malformed model list`);
-    return body.models
+    const models = [];
+    const seen = new Set();
+    const endpoint = new URL(url);
+    for (let page = 1; ; page++) {
+      if (!Array.isArray(body.models)) throw new Error(`${source} catalog malformed model list`);
+      for (const model of body.models) models.push(model);
+      const token = body.nextPageToken;
+      if (token === undefined || token === '') break;
+      if (typeof token !== 'string') throw new Error(`${source} catalog expected a string nextPageToken`);
+      if (seen.has(token)) throw new Error(`${source} catalog repeated nextPageToken`);
+      if (page >= MAX_GEMINI_PAGES) throw new Error(`${source} catalog exceeded page limit`);
+      seen.add(token);
+      endpoint.searchParams.set('pageToken', token);
+      body = await catalogPage(source, endpoint.href, options);
+    }
+    return models
       .map((m) => {
         if (typeof m?.name !== 'string') return null;
         const id = m.name.replace(/^models\//, '');

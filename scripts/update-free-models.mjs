@@ -46,11 +46,27 @@ const models = body.data
   }))
   .sort((a, b) => (b.context ?? 0) - (a.context ?? 0) || a.id.localeCompare(b.id));
 
+// Compare against previous snapshot so daily changes are tracked explicitly.
+let prevIds = [];
+try {
+  const prev = await import(`file://${process.cwd().replaceAll('\\', '/')}/docs/free-models.mjs?t=${Date.now()}`);
+  if (Array.isArray(prev?.FREE_MODELS)) {
+    prevIds = prev.FREE_MODELS.map((m) => m?.id).filter((id) => typeof id === 'string');
+  }
+} catch {
+  // First run or missing previous snapshot.
+}
+const prevSet = new Set(prevIds);
+const nextSet = new Set(models.map((m) => m.id));
+const added = models.map((m) => m.id).filter((id) => !prevSet.has(id));
+const removed = prevIds.filter((id) => !nextSet.has(id));
+
 const updated = new Date().toISOString().slice(0, 10);
 const out = [
   '// Auto-generated daily from OpenRouter public :free catalog by scripts/update-free-models.mjs',
   '// Keeps docs/index.html strictly offline (default-src \'self\'; connect-src \'none\').',
   `export const FREE_MODELS_UPDATED = ${JSON.stringify(updated)};`,
+  `export const FREE_MODELS_DIFF = ${JSON.stringify({ added, removed }, null, 2)};`,
   `export const FREE_MODELS = ${JSON.stringify(models, null, 2)};`,
   '',
 ].join('\n');

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {spawn} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {discoverModels,listProviderIds,providerKey,providerStatus,PROVIDERS} from './adapters.mjs';
@@ -9,19 +10,45 @@ import {createRouter} from './router.mjs';
 import {createStateStore,defaultStatePath} from './state.mjs';
 
 const HELP = `fma init [--output fma.json] [--force]
+fma launch <claude|cursor|cline|opencode> [--config path] [--models m1,m2,...] [--strategy order|fastest] [-- ...tool args]
 fma models <${listProviderIds().join('|')}|all> [model ...]
 fma chat source/model [fallback ...]   < prompt.txt
-fma serve [--config path] [--host 127.0.0.1] [--port 4141] [--models m1,m2,...]
+fma serve [--config path] [--host 127.0.0.1] [--port 4141] [--models m1,m2,...] [--auto]
           [--strategy order|fastest] [--timeout ms] [--token secret]
 fma doctor [source ...]
 fma openai-to-anthropic|openai-to-gemini|anthropic-to-openai model < request.json
 
 Providers: ollama, lmstudio, openrouter, groq, cerebras, mistral, gemini
+When serve has no --models, FMA_MODELS, or fma.json models (or --auto is set),
+it auto-discovers reachable local + key-configured providers.
 FMA_CONFIG_PATH sets the default config file (auto-detects ./fma.json).
 FMA_MODELS sets comma-separated models for serve when --models is omitted.
 FMA_PROXY_TOKEN sets the bearer/x-api-key token for /v1/* and /stats.
 FMA_STATE_PATH overrides the local cooldown/latency cache path.
-Only chat and serve send prompts. Each configured fallback may receive the same prompt.`;
+Only chat, launch, and serve send prompts. Each configured fallback may receive the same prompt.`;
+
+async function autoDiscoverModels({localTimeout = 2000, remoteTimeout = 6000, maxPerProvider = 2} = {}) {
+  const picked = [];
+  for (const id of listProviderIds()) {
+    const p = PROVIDERS[id];
+    if (!p.local && !providerKey(id)) continue;
+    try {
+      const rows = await discoverModels(id, {timeout: p.local ? localTimeout : remoteTimeout});
+      const ranked = [...rows].sort((a, b) => {
+        const at = a?.tools === true ? 1 : 0;
+        const bt = b?.tools === true ? 1 : 0;
+        if (bt !== at) return bt - at;
+        return (b?.context ?? 0) - (a?.context ?? 0);
+      });
+      for (const row of ranked.slice(0, maxPerProvider)) {
+        if (typeof row?.model === 'string' && row.model.trim()) picked.push(row.model.trim());
+      }
+    } catch {
+      // Skip unreachable providers during auto-discovery.
+    }
+  }
+  return [...new Set(picked)];
+}
 
 function parseModelsList(raw) {
   return raw.split(',').map(s => s.trim()).filter(Boolean);
@@ -86,6 +113,8 @@ function parseServeArgs(argv) {
       opts.strategy = s;
     } else if (flag === '--timeout') {
       opts.timeout = parseIntInRange(next(), 'Timeout', 1000, 300000);
+    } else if (flag === '--auto' && value === undefined) {
+      opts.auto = true;
     } else if (flag === '--token') {
       opts.token = next();
     } else {
@@ -105,22 +134,12 @@ try {
     if (existsSync(outputPath) && !force) {
       throw Error(`Config already exists at ${outputPath}. Pass --force to overwrite.`);
     }
-    const discovered = [];
-    for (const id of ['ollama', 'lmstudio']) {
-      try {
-        const rows = await discoverModels(id, {timeout: 2000});
-        for (const row of rows) {
-          if (row?.id) discovered.push(row.id);
-        }
-      } catch {
-        // Skip unreachable local providers during init.
-      }
-    }
+    const discovered = await autoDiscoverModels({localTimeout: 2000, remoteTimeout: 5000, maxPerProvider: 2});
     const configuredRemote = providerStatus().filter(p => !p.local && p.configured).map(p => p.id);
     const {config, snippets} = buildInitConfig({models: discovered});
     mkdirSync(dirname(outputPath), {recursive: true});
     writeFileSync(outputPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-    console.log(`Wrote ${outputPath} (${config.models.length} local model${config.models.length === 1 ? '' : 's'} discovered)`);
+    console.log(`Wrote ${outputPath} (${config.models.length} model${config.models.length === 1 ? '' : 's'} discovered)`);
     if (configuredRemote.length > 0) {
       console.log(`Configured remote providers (env keys detected): ${configuredRemote.join(', ')}`);
     } else {
@@ -131,6 +150,72 @@ try {
     console.log('\nCline:\n' + snippets.cline);
     console.log('\nOpenCode:\n' + snippets.opencode);
     console.log('\nClaude Code:\n' + snippets.claudeCode);
+  } else if (cmd === 'launch') {
+    const tool = (args[0] ?? '').toLowerCase();
+    if (!['claude', 'cursor', 'cline', 'opencode'].includes(tool)) {
+      throw Error('Usage: fma launch <claude|cursor|cline|opencode> [options] [-- tool-args]');
+    }
+    const rest = args.slice(1);
+    const sep = rest.indexOf('--');
+    const flagArgs = sep === -1 ? rest : rest.slice(0, sep);
+    const toolArgs = sep === -1 ? [] : rest.slice(sep + 1);
+    const opts = parseServeArgs(flagArgs);
+    const configPath = resolveConfigPath({explicit: opts.config});
+    const config = configPath ? loadConfig(configPath) : null;
+    const strategy = opts.strategy ?? config?.strategy ?? 'fastest';
+    const timeout = opts.timeout ?? config?.timeout ?? 30000;
+    const envModels = process.env.FMA_MODELS;
+    let models = opts.models !== undefined
+      ? parseModelsList(opts.models)
+      : (typeof envModels === 'string' && envModels.trim() !== ''
+        ? parseModelsList(envModels)
+        : (config?.models ?? []));
+    if (tool !== 'claude') {
+      const {snippets} = buildInitConfig({models, strategy});
+      const label = tool === 'cursor' ? 'Cursor' : tool === 'cline' ? 'Cline' : 'OpenCode';
+      const body = tool === 'cursor' ? snippets.cursor : tool === 'cline' ? snippets.cline : snippets.opencode;
+      console.log(`${label} (start proxy with: fma serve --strategy ${strategy})\n\n${body}`);
+    } else {
+      if (models.length === 0 || opts.auto) {
+        models = await autoDiscoverModels();
+      }
+      if (models.length === 0) {
+        throw Error('No reachable local or key-configured providers found. Start Ollama/LM Studio or set GROQ_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY.');
+      }
+      const store = createStateStore({path: defaultStatePath()});
+      const proxy = createProxyServer({
+        host: '127.0.0.1',
+        port: 0,
+        models,
+        store,
+        timeout,
+        strategy,
+        aliases: config?.aliases ?? {},
+        customProviders: config?.customProviders ?? {},
+        authToken: 'fma-session',
+      });
+      const info = await proxy.listen();
+      console.error(`fma launch claude -> ${info.url} (${models.length} model${models.length === 1 ? '' : 's'}, strategy=${strategy})`);
+      const exitCode = await new Promise((done) => {
+        const child = spawn('claude', toolArgs, {
+          stdio: 'inherit',
+          shell: process.platform === 'win32',
+          env: {
+            ...process.env,
+            ANTHROPIC_BASE_URL: info.url,
+            ANTHROPIC_AUTH_TOKEN: 'fma-session',
+          },
+        });
+        child.on('error', (err) => {
+          console.error(`Failed to launch claude: ${err.message}`);
+          done(1);
+        });
+        child.on('exit', (code) => done(code ?? 0));
+      });
+      store.flush();
+      await proxy.close();
+      process.exitCode = exitCode;
+    }
   } else if (cmd === 'models') {
     const source = args[0];
     const filter = args.slice(1);
@@ -169,11 +254,18 @@ try {
     const timeout = opts.timeout ?? config?.timeout ?? 30000;
     const authToken = opts.token ?? process.env.FMA_PROXY_TOKEN ?? '';
     const envModels = process.env.FMA_MODELS;
-    const models = opts.models !== undefined
+    let models = opts.models !== undefined
       ? parseModelsList(opts.models)
       : (typeof envModels === 'string' && envModels.trim() !== ''
         ? parseModelsList(envModels)
         : (config?.models ?? []));
+    if (opts.auto || models.length === 0) {
+      const discovered = await autoDiscoverModels();
+      if (discovered.length > 0) {
+        models = [...new Set([...models, ...discovered])];
+        console.error(`Auto-discovered ${discovered.length} model${discovered.length === 1 ? '' : 's'}.`);
+      }
+    }
     const aliases = config?.aliases ?? {};
     const customProviders = config?.customProviders ?? {};
     if (!isLoopbackHost(host) && !authToken) {

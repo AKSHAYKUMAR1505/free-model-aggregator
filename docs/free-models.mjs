@@ -1,6 +1,10 @@
 // Auto-generated daily from OpenRouter public :free catalog by scripts/update-free-models.mjs
 // Keeps docs/index.html strictly offline (default-src 'self'; connect-src 'none').
 export const FREE_MODELS_UPDATED = "2026-12-25";
+export const FREE_MODELS_DIFF = {
+  "added": [],
+  "removed": []
+};
 export const FREE_MODELS = [
   {
     "id": "openrouter/~z-ai/glm-latest:free",

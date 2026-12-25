@@ -674,10 +674,7 @@ function geminiUsage(metadata: Json): Json {
   return { prompt_tokens, completion_tokens, total_tokens };
 }
 
-/** A Gemini generateContent answer as a canonical Chat Completions answer. */
-export function geminiToOpenAIResponse(body: Json, model: string): Json {
-  const candidates = Array.isArray(body.candidates) ? body.candidates : [];
-  const candidate = isRecord(candidates[0]) ? candidates[0] : {};
+function geminiCandidateChoice(candidate: Json, index: number, blocked = false): Json {
   const geminiContent = isRecord(candidate.content) ? candidate.content : {};
   const parts = Array.isArray(geminiContent.parts) ? geminiContent.parts : [];
   let text = '';
@@ -707,18 +704,42 @@ export function geminiToOpenAIResponse(body: Json, model: string): Json {
     }
   }
   if (calls.length > 0) text = text === '' ? '' : text;
-  const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
   const message: Json = { role: 'assistant', content: text, ...(calls.length > 0 ? { tool_calls: calls } : {}) };
   if (calls.length > 0 && text === '') message.content = null;
-  const finish = candidates.length === 0 && geminiPromptBlocked(body.promptFeedback)
-    ? 'content_filter'
-    : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
+  const finish = blocked ? 'content_filter' : geminiFinishReasonOf(candidate.finishReason, calls.length > 0);
+  return { index, message, finish_reason: finish };
+}
+
+function candidateIndexOf(candidate: unknown): number | null {
+  const index = isRecord(candidate) ? candidate.index : undefined;
+  return typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 ? index : null;
+}
+
+/** A Gemini generateContent answer as a canonical Chat Completions answer. */
+export function geminiToOpenAIResponse(body: Json, model: string): Json {
+  const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+  // Reserve explicit indexes before allocating positional fallbacks so the latter
+  // cannot take the index of a later candidate. Emit each choice in input order.
+  const reserved = new Set(candidates.map(candidateIndexOf).filter((index): index is number => index !== null));
+  const used = new Set<number>();
+  const choices = candidates.map((raw, position) => {
+    let index = candidateIndexOf(raw);
+    if (index === null || used.has(index)) {
+      index = position;
+      while (reserved.has(index) || used.has(index)) index += 1;
+    }
+    used.add(index);
+    return geminiCandidateChoice(isRecord(raw) ? raw : {}, index);
+  });
+  // Keep the existing empty response and prompt block behavior.
+  if (choices.length === 0) choices.push(geminiCandidateChoice({}, 0, geminiPromptBlocked(body.promptFeedback)));
+  const usage = isRecord(body.usageMetadata) ? body.usageMetadata : {};
   return {
     id: `chatcmpl-${typeof body.responseId === 'string' ? body.responseId : 'gemini'}`,
     object: 'chat.completion',
     created: 1767225600,
     model,
-    choices: [{ index: 0, message, finish_reason: finish }],
+    choices,
     usage: geminiUsage(usage),
   };
 }

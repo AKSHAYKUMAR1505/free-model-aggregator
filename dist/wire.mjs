@@ -263,6 +263,10 @@ export function openAIToAnthropic(body, model) {
         }
     };
 }
+function imageUrlOf(value) {
+    const url = isRecord(value) ? value.url : value;
+    return typeof url === 'string' ? url : '';
+}
 export function openAIToAnthropicRequest(body, model) {
     const systemParts = [];
     const messages = [];
@@ -321,8 +325,8 @@ export function openAIToAnthropicRequest(body, model) {
                     });
                     continue;
                 }
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+                if (part.type === 'image_url') {
+                    const url = imageUrlOf(part.image_url);
                     const data = url.match(/^data:([^;]+);base64,(.+)$/i);
                     if (data !== null) {
                         blocks.push({
@@ -692,8 +696,8 @@ export function openAIToGeminiRequest(body, model) {
                 if (part.type === 'text' && typeof part.text === 'string') parts.push({
                     text: part.text
                 });
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
+                if (part.type === 'image_url') {
+                    const url = imageUrlOf(part.image_url);
                     const data = url.match(/^data:([^;]+);base64,(.+)$/i);
                     if (data !== null) parts.push({
                         inlineData: {

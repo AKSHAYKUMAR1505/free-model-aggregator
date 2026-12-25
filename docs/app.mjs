@@ -845,6 +845,39 @@ function addModelToConfig(id) {
   fmStatus.textContent = `Added ${id} to Config Builder.`;
 }
 
+const PROVIDER_MAP = Object.fromEntries(REGISTRY_PROVIDERS.map((p) => [p.id, p]));
+
+const FREE_TYPE_LABELS = {
+  openrouter: { label: 'Free API Tier (:free)', note: 'Zero-cost rate-limited API slug. Needs a free OpenRouter key.' },
+  freepi: { label: 'Free Endpoint', note: 'Anthropic-compatible endpoint (works in Claude Code). Check current limits on freepi.ai.' },
+  nvidia: { label: 'Free Credits', note: 'Free developer trial API credits on build.nvidia.com. Speed varies by model.' },
+  'github-models': { label: 'Free Tier', note: 'Rate-limited prototyping using your GitHub account token.' },
+  'cloudflare-workers-ai': { label: 'Daily Free Tier', note: 'Daily free neuron allowance via OpenAI-compatible endpoint.' },
+  groq: { label: 'Free API Tier', note: 'Very fast inference on a rate-limited free key.' },
+  cerebras: { label: 'Free API Tier', note: 'High-throughput inference on a free developer key.' },
+  mistral: { label: 'Free API Tier', note: 'Free experiment tier via Mistral La Plateforme.' },
+  gemini: { label: 'Free API Tier', note: 'Free API key tier via Google AI Studio (check RPM/RPD limits).' },
+  ollama: { label: '100% Local · Unlimited', note: 'Runs on your own PC with no API key or rate limits.' },
+  lmstudio: { label: '100% Local · Unlimited', note: 'Runs on your own PC via LM Studio GUI server.' },
+};
+
+function modelDirectUrl(m) {
+  if (m.provider === 'openrouter') {
+    const slug = m.id.replace(/^openrouter\//, '').replace(/:free$/, '');
+    return `https://openrouter.ai/${slug}`;
+  }
+  return PROVIDER_MAP[m.provider]?.signupUrl || 'https://github.com/AryanPatelx/free-model-aggregator';
+}
+
+function modelTierLabel(m) {
+  const txt = `${m.id} ${m.name}`.toLowerCase();
+  if (/ultra|550b|405b|70b|glm-5\.3|glm-latest|intellect-4|particle-1/.test(txt)) return 'Large / High-capability';
+  if (/coder|toolcall|code/.test(txt)) return 'Coding / Tools';
+  if (/vl|vision|omni|gemma 4 31b|gemma 4 26b/.test(txt)) return 'Multimodal';
+  if (/flash|lightning|mini|1\.7b|7b|small|llama3\.2/.test(txt)) return 'Fast / Lightweight';
+  return 'General';
+}
+
 function renderCatalog() {
   const q = fmSearch.value.trim().toLowerCase();
   const prov = fmProvider.value;
@@ -870,41 +903,71 @@ function renderCatalog() {
   }
 
   for (const m of matches) {
+    const meta = FREE_TYPE_LABELS[m.provider] || { label: 'Free Tier', note: 'Check current pricing and limits on the provider site.' };
+    const provInfo = PROVIDER_MAP[m.provider];
     const card = document.createElement('article');
     card.className = 'model-card';
+
+    const topBadges = document.createElement('div');
+    topBadges.className = 'badge-row';
+    const freeBadge = document.createElement('span');
+    freeBadge.className = 'badge badge-ok';
+    freeBadge.textContent = meta.label;
+    const tierBadge = document.createElement('span');
+    tierBadge.className = 'badge badge-info';
+    tierBadge.textContent = modelTierLabel(m);
+    topBadges.append(freeBadge, tierBadge);
+
     const title = document.createElement('h3');
     title.textContent = m.name;
+
+    const desc = document.createElement('p');
+    desc.className = 'muted';
+    desc.style.margin = '0';
+    desc.style.fontSize = '12.5px';
+    desc.textContent = `${meta.note} Listed ${FREE_MODELS_UPDATED}.`;
+
     const idEl = document.createElement('div');
     idEl.className = 'model-id';
     idEl.textContent = m.id;
+
     const badges = document.createElement('div');
     badges.className = 'badge-row';
-
     const ctx = document.createElement('span');
     ctx.className = 'badge';
     ctx.textContent = fmtCtx(m.context);
     badges.append(ctx);
 
-    const provBadge = document.createElement('span');
-    provBadge.className = 'badge badge-info';
-    provBadge.textContent = m.provider;
-    badges.append(provBadge);
-
+    if (provInfo?.wire) {
+      const wb = document.createElement('span');
+      wb.className = 'badge';
+      wb.textContent = `${provInfo.wire} API`;
+      badges.append(wb);
+    }
     if (m.tools === true) {
       const b = document.createElement('span');
-      b.className = 'badge badge-ok';
+      b.className = 'badge';
       b.textContent = 'tools';
       badges.append(b);
     }
     if (m.vision === true) {
       const b = document.createElement('span');
-      b.className = 'badge badge-ok';
+      b.className = 'badge';
       b.textContent = 'vision';
       badges.append(b);
     }
 
     const actions = document.createElement('div');
     actions.className = 'model-actions';
+
+    const openLink = document.createElement('a');
+    openLink.href = modelDirectUrl(m);
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.className = 'btn-sm btn-primary';
+    openLink.style.flex = '1 1 0';
+    openLink.textContent = 'Open site ↗';
+
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'btn-sm';
@@ -913,16 +976,18 @@ function renderCatalog() {
 
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
-    addBtn.className = 'btn-sm btn-primary';
-    addBtn.textContent = '+ Add to config';
+    addBtn.className = 'btn-sm';
+    addBtn.style.flex = '0 0 auto';
+    addBtn.title = 'Add to fma.json Config Builder';
+    addBtn.textContent = '+';
     addBtn.addEventListener('click', () => addModelToConfig(m.id));
 
-    actions.append(copyBtn, addBtn);
-    card.append(title, idEl, badges, actions);
+    actions.append(openLink, copyBtn, addBtn);
+    card.append(topBadges, title, desc, idEl, badges, actions);
     fmGrid.append(card);
   }
   fmStatus.className = 'status';
-  fmStatus.textContent = `Showing ${matches.length} of ${ALL_CATALOG.length} models.`;
+  fmStatus.textContent = `Showing ${matches.length} of ${ALL_CATALOG.length} models · Updated ${FREE_MODELS_UPDATED}.`;
 }
 
 if (fmGrid && cfgModels) {

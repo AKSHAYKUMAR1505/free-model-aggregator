@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Free Model Aggregator · Offline Workbench</title>
-  <link rel="stylesheet" href="style.css?v=20261225-6">
-  <script type="module" src="app.mjs?v=20261225-6"></script>
+  <link rel="stylesheet" href="style.css?v=20261225-7">
+  <script type="module" src="app.mjs?v=20261225-7"></script>
 </head>
 <body>
   <main class="shell">
@@ -17,48 +17,16 @@
         <span class="pill">Free AI</span>
       </div>
       <nav class="header-links" aria-label="Project links">
-        <a href="#offers-section">Free Trials</a>
-        <a href="#endpoints-section">Free API Keys</a>
-        <a href="#models-section">Free Models</a>
+        <a href="#page-trials" data-open-page="trials">Free Trials</a>
+        <a href="#page-api" data-open-page="api">Free API</a>
         <a class="nav-outline" href="https://github.com/AryanPatelx/free-model-aggregator">★ Star</a>
         <a class="star-link" href="https://github.com/AryanPatelx/free-model-aggregator/issues/new?title=Suggest+free+provider+or+offer">＋ Suggest a deal</a>
       </nav>
     </header>
 
-    <div class="hero-split">
-      <div class="hero-left">
-        <h1><span class="accent-red">Stop</span> paying<br>for AI APIs.</h1>
-        <p>What do you want to check today?</p>
-        <div class="hero-cta-row">
-          <a class="hero-cta-primary" href="#offers-section">Free Trials &amp; Credits</a>
-          <a class="hero-cta-secondary" href="#models-section">Free Models &amp; APIs</a>
-        </div>
-      </div>
-
-      <div class="cork-frame" aria-label="Expensive AI subscriptions replaced by free alternatives">
-        <div class="corkboard">
-          <svg class="cork-strings" viewBox="0 0 600 410" preserveAspectRatio="none" aria-hidden="true">
-            <line x1="86" y1="62" x2="290" y2="74" stroke="rgba(220,38,38,0.7)" stroke-width="2"/>
-            <line x1="290" y1="74" x2="500" y2="58" stroke="rgba(220,38,38,0.7)" stroke-width="2"/>
-            <line x1="86" y1="62" x2="152" y2="190" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-            <line x1="290" y1="74" x2="356" y2="200" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-            <line x1="500" y1="58" x2="520" y2="184" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-            <line x1="152" y1="190" x2="356" y2="200" stroke="rgba(220,38,38,0.6)" stroke-width="2"/>
-            <line x1="152" y1="190" x2="100" y2="335" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-            <line x1="356" y1="200" x2="278" y2="338" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-            <line x1="520" y1="184" x2="494" y2="334" stroke="rgba(220,38,38,0.65)" stroke-width="2"/>
-          </svg>
-          <div class="polaroid p1"><div class="pol-art">$20/mo<small>Pro Plan</small></div><div class="pol-cap">Pro Sub</div></div>
-          <div class="polaroid p2"><div class="pol-art">$100/mo<small>Max Tier</small></div><div class="pol-cap">Max Tier</div></div>
-          <div class="polaroid p3"><div class="pol-art">$200/mo<small>Ultra Plan</small></div><div class="pol-cap">Ultra Plan</div></div>
-          <div class="polaroid p4"><div class="pol-art">429<small>Rate Limit</small></div><div class="pol-cap">Rate Limits</div></div>
-          <div class="polaroid p5"><div class="pol-art">$$$<small>Per Token</small></div><div class="pol-cap">Token Bills</div></div>
-          <div class="polaroid p6"><div class="pol-art">KEY<small>Credit Card</small></div><div class="pol-cap">Card Wall</div></div>
-          <div class="polaroid p7"><div class="pol-art">LOCK<small>Single API</small></div><div class="pol-cap">Vendor Lock</div></div>
-          <div class="polaroid p8"><div class="pol-art">CAP<small>Daily Quota</small></div><div class="pol-cap">Quota Stop</div></div>
-          <div class="polaroid p9"><div class="pol-art">TAX<small>Overages</small></div><div class="pol-cap">Overages</div></div>
-        </div>
-      </div>
+    <div class="book-switcher" role="tablist" aria-label="Main pages">
+      <button type="button" class="book-btn active" id="book-btn-trials" role="tab" aria-selected="true" aria-controls="page-trials">Free Trials</button>
+      <button type="button" class="book-btn" id="book-btn-api" role="tab" aria-selected="false" aria-controls="page-api">Free API</button>
     </div>
 
     <div class="tablist" role="tablist" aria-label="Workbench sections">
@@ -149,35 +117,39 @@
       </div>
       <p id="fm-meta" class="muted" style="margin:0 0 18px;font-size:12.5px;text-align:center;"></p>
 
-      <div class="card diff-panel" id="offers-section">
-        <div class="card-head">
-          <div>
-            <h2>Cloud Credits, Free Trials &amp; OSS Grants</h2>
-            <p class="muted">Google Cloud $300, AWS up to $200, Azure $200, DigitalOcean $200, Oracle Always Free, plus AI trials and OSS grants — card requirement noted on every card.</p>
-          </div>
-          <a class="btn-sm" href="https://github.com/AryanPatelx/free-model-aggregator/issues/new?title=Suggest+free+provider+or+offer">+ Suggest a deal ↗</a>
-        </div>
-        <div class="filter-chips offer-filters" role="group" aria-label="Filter deals">
-          <button type="button" class="chip-btn" data-offer-filter="all" aria-pressed="true">All Deals</button>
-          <button type="button" class="chip-btn" data-offer-filter="cloud-credit" aria-pressed="false">Cloud Credits</button>
-          <button type="button" class="chip-btn" data-offer-filter="trial" aria-pressed="false">Free Trials</button>
-          <button type="button" class="chip-btn" data-offer-filter="oss-grant" aria-pressed="false">OSS &amp; Students</button>
-          <button type="button" class="chip-btn" data-offer-filter="nocard" aria-pressed="false">No Card Needed</button>
-        </div>
-        <div class="model-grid" id="offers-grid"></div>
-      </div>
-
-      <div class="card diff-panel" id="endpoints-section">
-        <div class="card-head">
-          <div>
-            <h2>Free API Endpoints &amp; Keys</h2>
-            <p class="muted">Always-free tiers and public endpoints — grab a key and plug them into Claude Code, Cursor, Cline, or OpenCode.</p>
+      <div class="book-stage">
+        <div class="book-page active" id="page-trials" role="tabpanel" aria-labelledby="book-btn-trials">
+          <div class="card diff-panel" id="offers-section">
+            <div class="card-head">
+              <div>
+                <h2>Cloud Credits, Free Trials &amp; OSS Grants</h2>
+                <p class="muted">Google Cloud $300, AWS up to $200, Azure $200, DigitalOcean $200, Oracle Always Free, plus AI trials and OSS grants — card requirement noted on every card.</p>
+              </div>
+              <a class="btn-sm" href="https://github.com/AryanPatelx/free-model-aggregator/issues/new?title=Suggest+free+provider+or+offer">+ Suggest a deal ↗</a>
+            </div>
+            <div class="filter-chips offer-filters" role="group" aria-label="Filter deals">
+              <button type="button" class="chip-btn" data-offer-filter="all" aria-pressed="true">All Deals</button>
+              <button type="button" class="chip-btn" data-offer-filter="cloud-credit" aria-pressed="false">Cloud Credits</button>
+              <button type="button" class="chip-btn" data-offer-filter="trial" aria-pressed="false">Free Trials</button>
+              <button type="button" class="chip-btn" data-offer-filter="oss-grant" aria-pressed="false">OSS &amp; Students</button>
+              <button type="button" class="chip-btn" data-offer-filter="nocard" aria-pressed="false">No Card Needed</button>
+            </div>
+            <div class="model-grid" id="offers-grid"></div>
           </div>
         </div>
-        <div class="model-grid" id="endpoints-grid"></div>
-      </div>
 
-      <h2 class="section-heading" id="models-section">Compare Free Models (All 11 Providers)</h2>
+        <div class="book-page" id="page-api" role="tabpanel" aria-labelledby="book-btn-api" hidden>
+          <div class="card diff-panel" id="endpoints-section">
+            <div class="card-head">
+              <div>
+                <h2>Free API Endpoints &amp; Keys</h2>
+                <p class="muted">Always-free tiers and public endpoints — grab a key and plug them into Claude Code, Cursor, Cline, or OpenCode.</p>
+              </div>
+            </div>
+            <div class="model-grid" id="endpoints-grid"></div>
+          </div>
+
+          <h2 class="section-heading" id="models-section">Compare Free Models (Strongest First)</h2>
       <div class="bar">
         <label class="field" for="fm-search">Search models
           <input id="fm-search" type="text" placeholder="e.g. glm, deepseek, llama, gemini, qwen…" autocomplete="off">
@@ -247,6 +219,8 @@
             </thead>
             <tbody id="providers-body"></tbody>
           </table>
+        </div>
+      </div>
         </div>
       </div>
     </section>

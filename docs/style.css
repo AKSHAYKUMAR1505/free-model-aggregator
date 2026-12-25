@@ -175,6 +175,82 @@ code {
   opacity: 1;
 }
 
+/* Book-style Two-Page Switcher */
+.book-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 520px;
+  margin: 24px auto 18px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+.book-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #1d4ed8;
+  color: #ffffff;
+  cursor: pointer;
+  font: 800 15px/1 var(--font-sans);
+  letter-spacing: -0.01em;
+  padding: 13px 18px;
+  opacity: 0.62;
+  transition: opacity 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.book-btn:hover {
+  opacity: 0.88;
+}
+
+.book-btn.active {
+  opacity: 1;
+  box-shadow: 0 6px 20px rgba(29, 78, 216, 0.45);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.book-stage {
+  perspective: 1400px;
+}
+
+.book-page {
+  transform-origin: left center;
+}
+
+.book-page.flip-in-right {
+  animation: bookTurnRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.book-page.flip-in-left {
+  transform-origin: right center;
+  animation: bookTurnLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bookTurnRight {
+  from {
+    opacity: 0;
+    transform: rotateY(-12deg) translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
+@keyframes bookTurnLeft {
+  from {
+    opacity: 0;
+    transform: rotateY(12deg) translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
 /* Two-Column Publik Hero */
 .hero-split {
   display: grid;

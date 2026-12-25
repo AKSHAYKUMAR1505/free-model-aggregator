@@ -748,8 +748,8 @@ const providersBody = $('providers-body');
 function offerStampText(o) {
   if (o.credit === '$300') return '$300';
   if (o.credit === '$200' || o.credit === 'Up to $200') return o.credit === 'Up to $200' ? '~$200' : '$200';
-  if (/6 mo/i.test(o.credit || '')) return '6 MO';
-  if (/10 agent/i.test(o.credit || '')) return '10 HRS';
+  if (/6 mo/i.test(o.credit || '')) return '6 MONTHS';
+  if (/1 month/i.test(o.credit || '') || /aws quick/i.test(o.provider || '')) return '1 MONTH';
   if (/copilot/i.test(o.credit || '')) return 'STUDENT';
   if (/daily/i.test(o.credit || '')) return 'DAILY';
   return 'FREE';
@@ -848,6 +848,51 @@ if (statOffers) statOffers.textContent = String(FREE_OFFERS.length);
 if (statModels) statModels.textContent = String(ALL_CATALOG.length);
 if (statProviders) statProviders.textContent = String(REGISTRY_PROVIDERS.length);
 if (statNoCard) statNoCard.textContent = String(FREE_OFFERS.filter((o) => o.cardRequired === false).length);
+
+// Book-page switcher (Free Trials <-> Free API) with page-turn animation
+const bookBtnTrials = $('book-btn-trials');
+const bookBtnApi = $('book-btn-api');
+const pageTrials = $('page-trials');
+const pageApi = $('page-api');
+let currentBookPage = 'trials';
+
+function openBookPage(target) {
+  if (!pageTrials || !pageApi || !bookBtnTrials || !bookBtnApi) return;
+  if (target === currentBookPage) return;
+  const goingRight = target === 'api';
+  currentBookPage = target;
+
+  // Ensure main workbench tab is visible
+  const mainTab = $('tab-models');
+  if (mainTab && mainTab.getAttribute('aria-selected') !== 'true') mainTab.click();
+
+  bookBtnTrials.classList.toggle('active', target === 'trials');
+  bookBtnTrials.setAttribute('aria-selected', String(target === 'trials'));
+  bookBtnApi.classList.toggle('active', target === 'api');
+  bookBtnApi.setAttribute('aria-selected', String(target === 'api'));
+
+  const showEl = target === 'trials' ? pageTrials : pageApi;
+  const hideEl = target === 'trials' ? pageApi : pageTrials;
+  hideEl.hidden = true;
+  hideEl.classList.remove('flip-in-right', 'flip-in-left');
+
+  showEl.hidden = false;
+  showEl.classList.remove('flip-in-right', 'flip-in-left');
+  void showEl.offsetWidth;
+  showEl.classList.add(goingRight ? 'flip-in-right' : 'flip-in-left');
+}
+
+if (bookBtnTrials && bookBtnApi) {
+  bookBtnTrials.addEventListener('click', () => openBookPage('trials'));
+  bookBtnApi.addEventListener('click', () => openBookPage('api'));
+}
+for (const link of document.querySelectorAll('[data-open-page]')) {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    openBookPage(link.dataset.openPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
 
 if (providersBody) {
   for (const p of REGISTRY_PROVIDERS) {

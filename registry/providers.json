@@ -183,11 +183,11 @@
     {
       "provider": "AWS Quick (Plus Trial)",
       "category": "trial",
-      "badge": "30-Day Trial",
-      "credit": "10 agent hrs",
-      "duration": "30 days",
+      "badge": "1 Month Trial",
+      "credit": "1 month",
+      "duration": "1 month",
       "cardRequired": false,
-      "summary": "30-day Plus trial with 10 agent hours (~10x Free tier). Check account billing terms before upgrading.",
+      "summary": "Full 1-month Plus trial giving ~10x higher usage and storage limits across chat, research, flows, and desktop files (includes 10 agent hours).",
       "url": "https://aws.amazon.com/quick/",
       "verified": "2026-12-25"
     },

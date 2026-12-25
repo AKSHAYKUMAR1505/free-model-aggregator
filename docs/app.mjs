@@ -745,26 +745,17 @@ const offersGrid = $('offers-grid');
 const endpointsGrid = $('endpoints-grid');
 const providersBody = $('providers-body');
 
-function offerStampText(o) {
-  if (o.credit === '$300') return '$300';
-  if (o.credit === '$200' || o.credit === 'Up to $200') return o.credit === 'Up to $200' ? '~$200' : '$200';
-  if (/6 mo/i.test(o.credit || '')) return '6 MONTHS';
-  if (/1 month/i.test(o.credit || '') || /aws quick/i.test(o.provider || '')) return '1 MONTH';
-  if (/copilot/i.test(o.credit || '')) return 'STUDENT';
-  if (/daily/i.test(o.credit || '')) return 'DAILY';
-  return 'FREE';
-}
-
 function buildOfferCard(o) {
   const card = document.createElement('article');
-  card.className = 'model-card offer-card';
-
-  const stamp = document.createElement('span');
-  stamp.className = `offer-stamp ${o.category === 'cloud-credit' ? 'stamp-credit' : o.category === 'oss-grant' ? 'stamp-grant' : 'stamp-free'}`;
-  stamp.textContent = offerStampText(o);
+  card.className = 'model-card';
 
   const badges = document.createElement('div');
-  badges.className = 'badge-row offer-badges';
+  badges.className = 'badge-row';
+
+  const badge = document.createElement('span');
+  badge.className = o.category === 'cloud-credit' ? 'badge badge-info' : 'badge badge-ok';
+  badge.textContent = o.badge;
+  badges.append(badge);
 
   if (o.duration) {
     const dur = document.createElement('span');
@@ -811,7 +802,7 @@ function buildOfferCard(o) {
   ver.textContent = `Checked ${o.verified}`;
 
   foot.append(a, ver);
-  card.append(stamp, badges, h, p, foot);
+  card.append(badges, h, p, foot);
   return card;
 }
 
@@ -846,26 +837,8 @@ if (themeToggle) {
   });
 }
 
-// Pointer spotlight + clamped 3D tilt (<= 4.5deg, resets on leave)
-function attachCardMotion(card) {
-  if (REDUCED_MOTION) return;
-  if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
-  card.addEventListener('pointermove', (e) => {
-    const r = card.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-    card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-    card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-    card.style.setProperty('--tilt-x', `${((0.5 - y) * 7).toFixed(2)}deg`);
-    card.style.setProperty('--tilt-y', `${((x - 0.5) * 7).toFixed(2)}deg`);
-  });
-  const reset = () => {
-    card.style.setProperty('--tilt-x', '0deg');
-    card.style.setProperty('--tilt-y', '0deg');
-  };
-  card.addEventListener('pointerleave', reset);
-  card.addEventListener('pointercancel', reset);
-}
+// Minimal subtle entrance (no cursor glow / no 3D tilt)
+function attachCardMotion() {}
 
 // Count-up stat numbers on initial load
 function countUpStat(el, target) {

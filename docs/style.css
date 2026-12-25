@@ -896,8 +896,6 @@ select:focus, input[type="text"]:focus, input:not([type]):focus {
 }
 
 .model-card {
-  position: relative;
-  overflow: hidden;
   background: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -905,37 +903,12 @@ select:focus, input[type="text"]:focus, input:not([type]):focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  --mx: 50%;
-  --my: 50%;
-  --tilt-x: 0deg;
-  --tilt-y: 0deg;
-  transform: perspective(850px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: border-color 0.18s ease-out, transform 0.22s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.22s ease-out;
-}
-
-.model-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(280px circle at var(--mx) var(--my), rgba(96, 165, 250, 0.16), transparent 65%);
-  opacity: 0;
-  transition: opacity 0.22s ease-out;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.model-card > * {
-  position: relative;
-  z-index: 1;
+  transition: border-color 0.16s ease-out, transform 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .model-card:hover {
-  border-color: rgba(96, 165, 250, 0.42);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
-}
-
-.model-card:hover::before {
-  opacity: 1;
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
 }
 
 .model-card.card-enter {

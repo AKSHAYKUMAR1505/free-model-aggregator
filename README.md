@@ -170,7 +170,7 @@ Edit source modules in the repo root and `lib/`; commit regenerated files in `di
 
 Thank you to everyone who has contributed fixes, tests, and documentation:
 
-@airwaves913 · @AKSHAYKUMAR1505 · @amanpandey9096 · @Amritanshu355 · @AnkitPorwal04 · @devoleve · @Eljees · @EwertonLealBR · @hunkyukang · @IamWasee · @k9ddo · @Mahdere2 · @MalcolmChen97 · @MancheelaNithinkumar · @memostudycode · @Navinkumar2001 · @ohi07 · @prabhusatwika · @prascli · @sapeyasapeya-create · @Satyam810 · @semih-aydin · @senarais · @syrah09 · @viftode4 — plus `nightlab-agent` (automated)
+@airwaves913 · @AKSHAYKUMAR1505 · @amanpandey9096 · @Amritanshu355 · @AnkitPorwal04 · @Devesh-Yadav10 · @devoleve · @Ebencode-x · @Eljees · @EwertonLealBR · @hunkyukang · @IamWasee · @jinshanshan1237 · @k9ddo · @Mahdere2 · @MalcolmChen97 · @MancheelaNithinkumar · @memostudycode · @Navinkumar2001 · @ohi07 · @piyushkumarr16 · @prabhusatwika · @prascli · @sapeyasapeya-create · @Satyam810 · @semih-aydin · @senarais · @syrah09 · @viftode4 — plus `nightlab-agent` (automated)
 
 If this project helps you, feel free to leave a star on GitHub.
 

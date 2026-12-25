@@ -177,6 +177,19 @@ test('an initial Anthropic error event has safe defaults and emits no assistant 
     error: {type: 'api_error', code: 'stream_error', message: 'Anthropic stream failed'},
   });
 });
+test('an initial Anthropic multiline error event preserves its event name and payload', async () => {
+  const { anthropicSSEToOpenAI } = await import('./lib/wire.ts');
+  const stream = new Response('event: error\ndata: {"error":{\ndata: "type":"overloaded_error","message":"Busy"}}\n\n').body;
+  const chunks = [];
+  await assert.rejects(async () => {
+    for await (const chunk of anthropicSSEToOpenAI(stream, 'demo')) chunks.push(chunk);
+  }, /overloaded_error.*Busy/);
+  assert.equal(chunks.length, 1);
+  assert.deepEqual(JSON.parse(chunks[0].slice(6)), {
+    error: {type: 'api_error', code: 'overloaded_error', message: 'Busy'},
+  });
+  assert.equal(stream.locked, false);
+});
 test('a Gemini stream error after partial text surfaces the error instead of finishing normally', async () => {
   const frames = [
     {candidates: [{content: {parts: [{text: 'The answer is'}]}}]},

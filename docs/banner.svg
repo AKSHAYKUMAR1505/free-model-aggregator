@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Free Model Aggregator — Auto-failover router across 7 free LLM providers">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1512"/>
+      <stop offset="60%" stop-color="#10231d"/>
+      <stop offset="100%" stop-color="#0d1c17"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#36a37a"/>
+      <stop offset="100%" stop-color="#64d4a6"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="420" rx="20" fill="url(#bg)"/>
+  <rect x="2" y="2" width="1276" height="416" rx="18" fill="none" stroke="#243a31" stroke-width="2"/>
+
+  <!-- Subtle grid dots -->
+  <g fill="#1d352c" opacity="0.6">
+    <circle cx="80" cy="70" r="2"/><circle cx="140" cy="70" r="2"/><circle cx="200" cy="70" r="2"/>
+    <circle cx="1080" cy="350" r="2"/><circle cx="1140" cy="350" r="2"/><circle cx="1200" cy="350" r="2"/>
+  </g>
+
+  <!-- Brand pill -->
+  <rect x="64" y="54" width="230" height="34" rx="17" fill="#163026" stroke="#2f6650"/>
+  <text x="179" y="76" fill="#64d4a6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" text-anchor="middle">ZERO DEPS · NODE.JS 24</text>
+
+  <!-- Headline -->
+  <text x="64" y="148" fill="#f1f7f4" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.5">Free Model Aggregator</text>
+  <text x="64" y="196" fill="#a7beb3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="400">Never hit a 429 rate limit mid-coding. Browse free LLMs live,</text>
+  <text x="64" y="226" fill="#a7beb3" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="400">then auto-failover across 7 local &amp; free-tier providers.</text>
+
+  <!-- Failover flow boxes -->
+  <g transform="translate(64,272)">
+    <rect x="0" y="0" width="225" height="86" rx="12" fill="#14221d" stroke="#2c443a" stroke-width="1.5"/>
+    <text x="20" y="34" fill="#e6eeea" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Your Coding Tool</text>
+    <text x="20" y="60" fill="#8fa99e" font-family="ui-monospace, monospace" font-size="12.5">Cursor · Cline · Claude</text>
+
+    <path d="M239 43 L269 43" stroke="#64d4a6" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M261 36 L270 43 L261 50" fill="none" stroke="#64d4a6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="282" y="0" width="255" height="86" rx="12" fill="#163327" stroke="url(#accent)" stroke-width="2"/>
+    <text x="302" y="34" fill="#64d4a6" font-family="ui-monospace, monospace" font-size="16" font-weight="700">fma serve</text>
+    <text x="302" y="60" fill="#c7e6d8" font-family="ui-monospace, monospace" font-size="12.5">127.0.0.1:4141 · SSE + tools</text>
+
+    <path d="M551 43 L581 43" stroke="#f0be67" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M573 36 L582 43 L573 50" fill="none" stroke="#f0be67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="594" y="0" width="248" height="86" rx="12" fill="#2b2111" stroke="#b98632" stroke-width="1.5"/>
+    <text x="614" y="34" fill="#f0be67" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Provider 1 (429)</text>
+    <text x="614" y="60" fill="#dfc48c" font-family="ui-monospace, monospace" font-size="12.5">60s cooldown · skipped</text>
+
+    <path d="M856 43 L886 43" stroke="#64d4a6" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M878 36 L887 43 L878 50" fill="none" stroke="#64d4a6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <rect x="899" y="0" width="253" height="86" rx="12" fill="#132d22" stroke="#36a37a" stroke-width="1.8"/>
+    <text x="919" y="34" fill="#64d4a6" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Provider 2 (200 OK)</text>
+    <text x="919" y="60" fill="#b4decb" font-family="ui-monospace, monospace" font-size="12.5">EWMA fastest · streamed</text>
+  </g>
+</svg>

@@ -147,6 +147,37 @@
 
       <p id="fm-status" class="status" role="status"></p>
       <div class="model-grid" id="fm-grid" aria-live="polite"></div>
+
+      <div class="card diff-panel">
+        <div class="card-head">
+          <div>
+            <h2>Free-Tier Signup &amp; Setup Guide (7 Providers)</h2>
+            <p class="muted">Remote providers are strictly opt-in. Always check current quotas directly with each provider.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="diff-table">
+            <thead>
+              <tr>
+                <th scope="col">Provider</th>
+                <th scope="col">Type</th>
+                <th scope="col">Wire</th>
+                <th scope="col">Env Var</th>
+                <th scope="col">Get Key / Download</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>ollama</code></td><td>Local</td><td>OpenAI</td><td><em>None</em></td><td><a href="https://ollama.com/download">ollama.com/download ↗</a></td></tr>
+              <tr><td><code>lmstudio</code></td><td>Local</td><td>OpenAI</td><td><em>None</em></td><td><a href="https://lmstudio.ai/">lmstudio.ai ↗</a></td></tr>
+              <tr><td><code>openrouter</code></td><td>Cloud (<code>:free</code>)</td><td>OpenAI</td><td><code>OPENROUTER_API_KEY</code></td><td><a href="https://openrouter.ai/keys">openrouter.ai/keys ↗</a></td></tr>
+              <tr><td><code>groq</code></td><td>Cloud (free tier)</td><td>OpenAI</td><td><code>GROQ_API_KEY</code></td><td><a href="https://console.groq.com/keys">console.groq.com/keys ↗</a></td></tr>
+              <tr><td><code>cerebras</code></td><td>Cloud (free tier)</td><td>OpenAI</td><td><code>CEREBRAS_API_KEY</code></td><td><a href="https://cloud.cerebras.ai/">cloud.cerebras.ai ↗</a></td></tr>
+              <tr><td><code>mistral</code></td><td>Cloud (free tier)</td><td>OpenAI</td><td><code>MISTRAL_API_KEY</code></td><td><a href="https://console.mistral.ai/api-keys">console.mistral.ai ↗</a></td></tr>
+              <tr><td><code>gemini</code></td><td>Cloud (free tier)</td><td>Gemini</td><td><code>GEMINI_API_KEY</code></td><td><a href="https://aistudio.google.com/apikey">aistudio.google.com ↗</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- Tab: Interactive fma.json Config Builder -->

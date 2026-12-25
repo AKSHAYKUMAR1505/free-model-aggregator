@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const URL = 'https://openrouter.ai/api/v1/models';
 
@@ -9,6 +9,12 @@ const isFreeOpenRouterSlug = (id) => {
   if (typeof id !== 'string' || !id.endsWith(':free')) return false;
   const prefix = id.slice(0, -5);
   return prefix.length > 0 && !prefix.endsWith('/');
+};
+
+const fmtCtx = (n) => {
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  if (n >= 1000000) return `${Math.round(n / 100000) / 10}M`;
+  return `${Math.round(n / 1000)}K`;
 };
 
 const res = await fetch(URL, {
@@ -50,4 +56,29 @@ const out = [
 ].join('\n');
 
 writeFileSync('docs/free-models.mjs', out, 'utf8');
-console.log(`Updated docs/free-models.mjs with ${models.length} OpenRouter :free models (${updated}).`);
+
+// Also sync the marked live table in README.md if markers exist.
+const START = '<!-- FREE_MODELS_TABLE_START -->';
+const END = '<!-- FREE_MODELS_TABLE_END -->';
+const readme = readFileSync('README.md', 'utf8');
+const sIdx = readme.indexOf(START);
+const eIdx = readme.indexOf(END);
+if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
+  const rows = models.slice(0, 10).map((m) => {
+    const caps = [m.tools ? 'tools' : null, m.vision ? 'vision' : null].filter(Boolean).join(', ') || 'text';
+    return `| \`${m.id}\` | ${fmtCtx(m.context)} | ${caps} |`;
+  });
+  const table = [
+    START,
+    `*Snapshot updated \`${updated}\` (${models.length} verified \`:free\` models on OpenRouter — [browse & filter all on the live site](https://aryanpatelx.github.io/free-model-aggregator/)).*`,
+    '',
+    '| Model ID | Context | Capabilities |',
+    '| --- | ---: | --- |',
+    ...rows,
+    END,
+  ].join('\n');
+  const next = readme.slice(0, sIdx) + table + readme.slice(eIdx + END.length);
+  writeFileSync('README.md', next, 'utf8');
+}
+
+console.log(`Updated docs/free-models.mjs (${models.length} models) and README.md snapshot (${updated}).`);

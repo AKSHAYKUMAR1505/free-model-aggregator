@@ -1,87 +1,118 @@
-# Free Model Aggregator
+<p align="center">
+  <img src="docs/banner.svg" alt="Free Model Aggregator — Auto-failover router across 7 free LLM providers" width="100%">
+</p>
 
-Zero-dependency Node.js 24 toolkit for offline chat request conversion, a loopback-only streaming proxy (`fma serve`), provider health checks (`fma doctor`), and explicit multi-provider failover across local and free-tier LLM endpoints.
+<p align="center">
+  <a href="https://github.com/AryanPatelx/free-model-aggregator/actions/workflows/test.yml"><img src="https://github.com/AryanPatelx/free-model-aggregator/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/AryanPatelx/free-model-aggregator/releases/latest"><img src="https://img.shields.io/github/v/release/AryanPatelx/free-model-aggregator?color=145643" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D24-145643" alt="Node.js 24+">
+  <img src="https://img.shields.io/badge/dependencies-0-145643" alt="Zero dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+  <a href="https://aryanpatelx.github.io/free-model-aggregator/"><img src="https://img.shields.io/badge/live%20site-free%20models%20%2B%20workbench-36a37a" alt="Live site"></a>
+</p>
 
-**[Try the offline browser playground](https://aryanpatelx.github.io/free-model-aggregator/)** · [Release downloads](https://github.com/AryanPatelx/free-model-aggregator/releases) · [Changelog](CHANGELOG.md) · [Open issues](https://github.com/AryanPatelx/free-model-aggregator/issues)
+<p align="center">
+  <strong>Stop losing flow to <code>429 Too Many Requests</code> on free AI models.</strong><br>
+  Browse free-tier models live, generate a zero-secret <code>fma.json</code>, and run one loopback proxy that auto-fails over across <strong>7 local &amp; free-tier providers</strong> for Cursor, Cline, OpenCode, and Claude Code.
+</p>
 
-## Offline Wire Converter + Playground
+<p align="center">
+  <a href="https://aryanpatelx.github.io/free-model-aggregator/"><strong>Open Live Free Models &amp; Workbench →</strong></a> ·
+  <a href="https://github.com/AryanPatelx/free-model-aggregator/releases/latest">Download v0.4.0</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-Convert chat requests between OpenAI, Anthropic, and Gemini formats offline with no dependencies or API keys.
+---
+
+## Why Use This?
+
+- **One local endpoint** (`127.0.0.1:4141`) speaking **both OpenAI and Anthropic wires** — streaming SSE, tool calling, vision, and offline `POST /v1/messages/count_tokens` for Claude Code.
+- **Automatic cooldown & failover** — when Provider 1 returns `429`/`5xx`/timeout or breaks mid-stream, `fma serve` cools it down and retries on Provider 2. `--strategy fastest` routes using EWMA latency saved locally in `state.json`.
+- **Zero dependencies, zero telemetry, zero secret leaks** — pure Node.js 24 ESM, `fma.json` rejects raw secrets (`keyEnv` only), and the [browser workbench](https://aryanpatelx.github.io/free-model-aggregator/) runs strictly offline (`connect-src 'none'`).
+
+## 30-Second Quickstart
 
 ```sh
-# Run or install from npm (once v0.4.0 is published):
-npx free-model-aggregator --help
-# Or install from the GitHub release tarball fallback:
+# Install v0.4.0 (or `npx free-model-aggregator` once published to npm)
 npm install -g https://github.com/AryanPatelx/free-model-aggregator/releases/download/v0.4.0/free-model-aggregator-0.4.0.tgz
 
-echo '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":64}' | fma openai-to-anthropic example-model
-```
-
-Routes: `openai-to-anthropic`, `openai-to-gemini`, and `anthropic-to-openai`. Each route requires a target model name. Remote image URLs are rejected by `openai-to-gemini`; system and developer instructions are merged in input order for Anthropic and Gemini; positive token limits and JSON tool arguments are validated.
-
-The [browser playground](https://aryanpatelx.github.io/free-model-aggregator/) runs completely offline (`connect-src 'none'`) and includes:
-- **Request Converter & Round-Trip Diff** with copy-as-`curl` for the local proxy.
-- **SSE Stream Simulator** for Anthropic and Gemini streams converted to OpenAI chunks.
-- **Local Proxy Quickstart** snippets for coding tools and `curl`.
-
-## `fma serve` Local Proxy
-
-Run a loopback-only (`127.0.0.1:4141`) OpenAI- and Anthropic-compatible proxy with **streaming (SSE), tool calling, and vision** support plus ordered failover:
-
-```sh
+# 1. Auto-detect local Ollama/LM Studio models & write a starter fma.json
 fma init
+
+# 2. Check provider reachability, latency, and cooldowns (no keys printed)
+fma doctor
+
+# 3. Start the loopback proxy with latency-aware failover
 fma serve --config fma.json --strategy fastest
-fma serve --models ollama/llama3.2,openrouter/OWNER/MODEL:free
-# or configure via environment variables:
-FMA_MODELS="ollama/llama3.2,groq/llama-3.3-70b-versatile" fma serve --port 4141
 ```
 
-Flags: `--config <path>` (defaults to `FMA_CONFIG_PATH` or `./fma.json` if present), `--host` (default `127.0.0.1`), `--port` (default `4141`), `--models` (comma-separated `provider/model` list; falls back to `FMA_MODELS`), `--strategy order|fastest` (default `order`; `fastest` sorts candidates using EWMA latency from `state.json`), `--timeout <ms>` (`1000`–`300000`, default `30000`), and `--token <secret>` (falls back to `FMA_PROXY_TOKEN`). Binding to a non-loopback `--host` logs a warning — always set `--token` / `FMA_PROXY_TOKEN` if exposing beyond loopback.
+Point any tool to `http://127.0.0.1:4141`:
 
-### Configuration (`fma init` & `fma.json`)
+| Tool | Config |
+| --- | --- |
+| **Cursor** | OpenAI Base URL: `http://127.0.0.1:4141/v1` · Key: `fma-local` · Model: `auto` |
+| **Cline** | Provider: `OpenAI Compatible` · Base URL: `http://127.0.0.1:4141/v1` · Model: `auto` |
+| **Claude Code** | `ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_API_KEY=fma-local claude` |
+| **OpenCode** | `@ai-sdk/openai-compatible` with `baseURL: "http://127.0.0.1:4141/v1"` (full JSON below) |
 
-Run `fma init` to generate a starter `fma.json` plus ready-to-paste snippets for `curl`, Cursor, Cline, OpenCode, and Claude Code. Supported keys:
-- `models`: array of `provider/model` IDs.
-- `aliases`: map of alias name (e.g. `auto`, `fast`, `coding`) to ordered `provider/model` arrays.
-- `strategy`: `"order"` (default) or `"fastest"` (uses EWMA latency recorded in `state.json`).
+## Live Free Models (Auto-Updated Daily)
+
+<!-- FREE_MODELS_TABLE_START -->
+*Snapshot updated `2026-12-25` (14 verified `:free` models on OpenRouter — [browse & filter all on the live site](https://aryanpatelx.github.io/free-model-aggregator/)).*
+
+| Model ID | Context | Capabilities |
+| --- | ---: | --- |
+| `openrouter/~z-ai/glm-latest:free` | 1M | tools |
+| `openrouter/particle-ai/particle-1:free` | 1M | tools, vision |
+| `openrouter/prime-intellect/intellect-4:free` | 1M | tools |
+| `openrouter/z-ai/glm-5.3:free` | 1M | tools |
+| `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` | 1M | tools |
+| `openrouter/nvidia/nemotron-3.5-lightning:free` | 1M | tools |
+| `openrouter/nvidia/nemotron-3.5-super-vl:free` | 1M | tools, vision |
+| `openrouter/scaledown/toolcall:free` | 1M | tools |
+| `openrouter/~recursive/flint-latest:free` | 262K | tools |
+| `openrouter/google/gemma-4-26b-a4b-it:free` | 262K | tools, vision |
+<!-- FREE_MODELS_TABLE_END -->
+
+> Check current free-tier quotas and policies directly with each provider — full signup links live on the [Free Models tab](https://aryanpatelx.github.io/free-model-aggregator/).
+
+## 7 Opt-In Free-Tier Providers
+
+Remote providers are strictly opt-in: no request leaves your machine unless you set its key and list a model from that provider.
+
+| Provider ID | Type | Wire | Env Var | Key / Download | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `ollama` | Local | OpenAI | *(none)* | [ollama.com](https://ollama.com/download) | `127.0.0.1:11434/v1`; excludes `:cloud` / `-cloud` tags |
+| `lmstudio` | Local | OpenAI | *(none)* | [lmstudio.ai](https://lmstudio.ai/) | `127.0.0.1:1234/v1` |
+| `openrouter` | Remote | OpenAI | `OPENROUTER_API_KEY` | [openrouter.ai/keys](https://openrouter.ai/keys) | Enforces `:free` slug and numeric zero pricing |
+| `groq` | Remote | OpenAI | `GROQ_API_KEY` | [console.groq.com](https://console.groq.com/keys) | Fast OpenAI-compatible inference |
+| `cerebras` | Remote | OpenAI | `CEREBRAS_API_KEY` | [cloud.cerebras.ai](https://cloud.cerebras.ai/) | High-throughput OpenAI-compatible inference |
+| `mistral` | Remote | OpenAI | `MISTRAL_API_KEY` | [console.mistral.ai](https://console.mistral.ai/api-keys) | Mistral free/experiment tier |
+| `gemini` | Remote | Gemini | `GEMINI_API_KEY` | [aistudio.google.com](https://aistudio.google.com/apikey) | Translated to/from OpenAI and Anthropic formats |
+
+## `fma.json` Configuration & Endpoints
+
+Run `fma init` (or build one visually in the [Config Builder](https://aryanpatelx.github.io/free-model-aggregator/)) to generate `fma.json`:
+- `models`: ordered array of `provider/model` IDs.
+- `aliases`: named groups like `auto`, `fast`, `coding` (case-insensitive).
+- `strategy`: `"order"` (default) or `"fastest"` (EWMA latency from `state.json`).
 - `timeout`: request timeout in ms (`1000`–`300000`, default `30000`).
 - `host` / `port`: bind address (default `127.0.0.1:4141`).
-- `customProviders`: extra OpenAI-compatible endpoints (`name`, `base`, `wire: "openai"`, `local`, `keyEnv`). Always reference credentials via `keyEnv` (environment variable name) — raw secret fields (`apiKey`, `token`, `secret`, etc.) are rejected.
+- `customProviders`: extra OpenAI-compatible endpoints (`llama.cpp`, `vLLM`, etc.) using `keyEnv` only — raw secret fields are rejected.
 
-Endpoints:
-- `GET /health` — server host, configured models, and provider configuration flags (never secrets; returns minimal `{ "ok": true }` when unauthenticated and `--token` is set).
-- `GET /stats` — live request counts, failover counts, EWMA latency, and active cooldowns (zero prompts or secrets).
-- `GET /v1/models` — configured model list (OpenAI shape, or Anthropic shape when `x-api-key` is sent).
-- `POST /v1/chat/completions` — OpenAI-format chat requests (JSON or `stream: true` SSE).
-- `POST /v1/messages` — Anthropic-format messages requests (JSON or `stream: true` SSE).
-- `POST /v1/messages/count_tokens` — offline token estimator for Claude Code compatibility.
+Flags: `--config <path>` (or `FMA_CONFIG_PATH`), `--host`, `--port`, `--models` (or `FMA_MODELS`), `--strategy order|fastest`, `--timeout <ms>`, and `--token <secret>` (or `FMA_PROXY_TOKEN`). Binding to a non-loopback `--host` prints a warning unless `--token` is set.
 
-Requests targeting a configured `provider/model` try that model first, followed by the remaining configured models. Using `"model": "auto"` (or a configured alias) resolves and walks the candidate list according to `--strategy`.
+Proxy endpoints:
+- `GET /health` — host, models, provider flags (never secrets; `{ "ok": true }` when unauthenticated and `--token` is set).
+- `GET /stats` — live request/failover counts, EWMA latency, active cooldowns (zero prompts or secrets).
+- `GET /v1/models` — configured model list (OpenAI or Anthropic shape).
+- `POST /v1/chat/completions` — OpenAI chat completions (JSON or `stream: true` SSE).
+- `POST /v1/messages` — Anthropic messages (JSON or `stream: true` SSE).
+- `POST /v1/messages/count_tokens` — offline token estimator for Claude Code.
 
-### Client configs
+### OpenCode config (`opencode.json`)
 
-**curl (OpenAI wire)**
-```sh
-curl http://127.0.0.1:4141/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"auto","stream":true,"messages":[{"role":"user","content":"Hello"}]}'
-```
-
-**Cursor** — Settings → Models → Override OpenAI Base URL:
-```text
-Base URL: http://127.0.0.1:4141/v1
-API Key:  fma-local
-Model:    auto
-```
-
-**Cline** — API Provider: `OpenAI Compatible`:
-```text
-Base URL: http://127.0.0.1:4141/v1
-API Key:  fma-local
-Model ID: auto
-```
-
-**OpenCode** (`opencode.json`):
 ```json
 {
   "provider": {
@@ -94,66 +125,16 @@ Model ID: auto
 }
 ```
 
-**Claude Code** (Anthropic wire):
-```sh
-ANTHROPIC_BASE_URL=http://127.0.0.1:4141 ANTHROPIC_API_KEY=fma-local claude
-```
-
-## 7 Opt-In Free-Tier Providers
-
-Remote providers are strictly opt-in: no request leaves your machine unless you set its key and list a model from that provider.
-
-| Provider ID | Type | Wire | Env Var | Notes |
-| --- | --- | --- | --- | --- |
-| `ollama` | Local | OpenAI | *(none)* | `http://127.0.0.1:11434/v1`; excludes `:cloud` / `-cloud` tags |
-| `lmstudio` | Local | OpenAI | *(none)* | `http://127.0.0.1:1234/v1` |
-| `openrouter` | Remote | OpenAI | `OPENROUTER_API_KEY` | Enforces `:free` slug and numeric zero prompt/completion pricing |
-| `groq` | Remote | OpenAI | `GROQ_API_KEY` | `https://api.groq.com/openai/v1` |
-| `cerebras` | Remote | OpenAI | `CEREBRAS_API_KEY` | `https://api.cerebras.ai/v1` |
-| `mistral` | Remote | OpenAI | `MISTRAL_API_KEY` | `https://api.mistral.ai/v1` |
-| `gemini` | Remote | Gemini | `GEMINI_API_KEY` | Translated to/from OpenAI and Anthropic formats |
-
-Check current rate limits, data policies, and free-tier terms directly with each provider.
-
-## Streaming + Tool Calling + Vision
-
-- Streams translate between Anthropic SSE, Gemini SSE, and OpenAI SSE chunks without buffering the full response.
-- Tool calls, parallel tool indices, `tool_choice`, tool results, and inline `image_url` vision parts pass through intact where supported by the target wire.
-- Failover is **capability-aware** (`tools` / `vision`): candidates known not to support the required capability are skipped or deprioritized before fallback.
-- Failover supports **pre-first-chunk SSE failover**: if a streaming upstream fails before emitting its first chunk, the proxy seamlessly retries the next candidate.
-- Failover triggers on network errors, timeouts, HTTP `408`/`429`/`5xx`, truncated/malformed JSON, and retryable OpenRouter HTTP 200 error payloads.
-- Non-retryable client/auth errors (`400`, `401`, `403`, `404`) and content refusals (`refusal` / `content_filter`) stop immediately instead of retrying on another provider.
-
-## `fma doctor` & Persistent Cooldowns
-
-Check provider configuration, live reachability, model counts, measured latency, and active cooldowns:
-
-```sh
-fma doctor
-fma doctor ollama groq gemini
-```
-
-Cooldowns (from HTTP `429` + `Retry-After`, defaulting to 60s) and EWMA latency are persisted locally without storing prompts or keys:
-- Override location with `FMA_STATE_PATH`.
-- Default location: `$XDG_CACHE_HOME/free-model-aggregator/state.json`, `%LOCALAPPDATA%\free-model-aggregator\state.json`, or `~/.cache/free-model-aggregator/state.json`.
-- Writes are atomic; corrupt JSON recovers safely; expired cooldowns are pruned automatically.
-
-## Existing One-Shot CLI
-
-All v0.1/v0.2 commands remain backwards compatible:
+### One-Shot CLI & JavaScript API
 
 ```sh
 fma --help
 fma models ollama
 fma models openrouter
 fma models all
-fma models groq llama-3.3-70b-versatile
 echo 'Explain the water cycle in two sentences.' | fma chat ollama/llama3.2
-echo 'Suggest a project name.' | fma chat ollama/llama3.2 openrouter/OWNER/MODEL:free
-echo '{"messages":[{"role":"user","content":"Hello"}]}' | fma openai-to-gemini example-model
+echo '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":64}' | fma openai-to-anthropic example-model
 ```
-
-### JavaScript API
 
 ```js
 import { convertRequest } from 'free-model-aggregator';
@@ -162,15 +143,16 @@ import { discoverModels, providerStatus } from 'free-model-aggregator/adapters';
 import { createStateStore } from 'free-model-aggregator/state';
 import { runDoctor, formatDoctor } from 'free-model-aggregator/doctor';
 import { createProxyRouter, createProxyServer } from 'free-model-aggregator/proxy';
+import { loadConfig, validateConfig, buildInitConfig } from 'free-model-aggregator/config';
 ```
 
 ## Security & Privacy Model
 
-- **Loopback-only default & optional proxy token**: `fma serve` binds to `127.0.0.1` unless you explicitly pass `--host`. Non-loopback binds emit a warning; use `--token <secret>` or `FMA_PROXY_TOKEN` to require bearer/`x-api-key` auth.
-- **Opt-in remote fallbacks**: every selected fallback model may receive the same prompt (including after a timeout). Only list remote providers you consent to sending that data to.
-- **Zero secret echoing**: API keys and `Authorization` / `x-api-key` headers are never printed in CLI output, `/health`, `/stats`, `fma doctor`, `state.json`, or error messages. `fma.json` rejects raw secret fields and requires `keyEnv`.
-- **Hardened requests & state**: catalog discovery uses `redirect: 'error'`, proxy requests are capped at 4 MiB (`413` on overflow), `state.json` and `/stats` store only counts, cooldown timestamps, latency stats, and truncated error codes (zero prompts or secrets), and there is zero telemetry.
-- **Offline playground**: `docs/index.html` enforces `default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'`.
+- **Loopback-only default**: `fma serve` binds to `127.0.0.1` unless you explicitly pass `--host`.
+- **Optional bearer auth**: `--token` / `FMA_PROXY_TOKEN` guards `/v1/*` and `/stats` with `crypto.timingSafeEqual`.
+- **Zero secret echoing**: API keys and tokens are never printed in CLI output, `/health`, `/stats`, `fma doctor`, `state.json`, or error messages.
+- **Hardened I/O**: `redirect: 'error'` on upstream requests, 4 MiB body cap (`413`), atomic `state.json` writes, prototype-pollution guards, raw-secret rejection in `fma.json`, and zero telemetry.
+- **Offline workbench**: `docs/index.html` enforces `default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'`.
 
 ## Contribute
 
@@ -194,4 +176,4 @@ If this project helps you, feel free to leave a star on GitHub.
 
 ## Maintenance & History
 
-This MIT-licensed project started as an AI-assisted [make.fun entry](https://make.fun/bounty/free-model-aggregator-01) and continues with AI-assisted maintenance — patches are reviewed and tested with offline regression suites, and contributors are asked to disclose AI assistance in pull requests. The original contest harness in `main.ts` requires `MAKEFUN_PROMPT_FILE` and contest provider endpoints; the CLI, proxy, and browser playground work independently.
+This MIT-licensed project started as an AI-assisted [make.fun entry](https://make.fun/bounty/free-model-aggregator-01) and continues with AI-assisted maintenance — patches are reviewed and tested with offline regression suites, and contributors are asked to disclose AI assistance in pull requests. The original contest harness in `main.ts` requires `MAKEFUN_PROMPT_FILE` and contest provider endpoints; the CLI, proxy, and browser workbench work independently.

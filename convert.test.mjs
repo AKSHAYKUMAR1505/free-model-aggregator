@@ -1070,3 +1070,14 @@ test('non-finite sampling parameters (NaN / Infinity) are omitted across request
   assert.equal('temperature' in openAIOut, false);
   assert.equal('top_p' in openAIOut, false);
 });
+
+test('convertRequest rejects missing, non-string and blank tool names', async () => {
+  const { convertRequest } = await import('./lib/convert.ts');
+  for (const route of ['openai-to-anthropic', 'openai-to-gemini']) {
+    for (const fields of [{}, {name: null}, {name: 42}, {name: ''}, {name: ' \t\n'}]) {
+      const call = {id: 'c1', type: 'function', function: {...fields, arguments: '{}'}};
+      const messages = [{role: 'assistant', content: null, tool_calls: [call]}, user];
+      assert.throws(() => convertRequest(route, 'target', { messages }), /tool call function name/i);
+    }
+  }
+});

@@ -244,6 +244,13 @@ export const REGISTRY_PROVIDERS = [
 ];
 export const FREE_OFFERS = [
   {
+    "provider": "FreePi",
+    "badge": "Free Endpoint",
+    "summary": "Anthropic-compatible inference endpoint (works directly with Claude Code via ANTHROPIC_BASE_URL). Check current limits and terms before sending private code.",
+    "url": "https://freepi.ai/",
+    "verified": "2026-12-25"
+  },
+  {
     "provider": "AWS Quick (Plus Trial)",
     "badge": "30-Day Trial",
     "summary": "30-day Plus trial reported with 10 agent hours (~10x Free tier). Check exact terms on your account before billing.",

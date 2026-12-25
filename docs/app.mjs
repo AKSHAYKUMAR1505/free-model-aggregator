@@ -680,7 +680,30 @@ const CURATED_MODELS = [
   { id: 'gemini/gemini-2.5-flash', provider: 'gemini', name: 'Gemini: 2.5 Flash', context: 1048576, tools: true, vision: true },
 ];
 
-const ALL_CATALOG = [...FREE_MODELS, ...CURATED_MODELS];
+function modelRank(m) {
+  const s = `${m.id} ${m.name}`.toLowerCase();
+  if (/deepseek-v4\.1-flash|deepseek.*flash/.test(s)) return 100;
+  if (/deepseek/.test(s)) return 98;
+  if (/glm-5\.3/.test(s) && m.provider === 'freepi') return 96;
+  if (/glm-5\.3/.test(s)) return 94;
+  if (/glm-latest/.test(s)) return 92;
+  if (/kimi-k3\.1-pro|kimi/.test(s)) return 90;
+  if (/gemini-2\.5-flash/.test(s)) return 88;
+  if (/gemma-4-31b/.test(s)) return 84;
+  if (/gemma-4-26b/.test(s)) return 82;
+  if (/llama-3\.3-70b/.test(s)) return 80;
+  if (/gpt-4o-mini/.test(s)) return 76;
+  if (/mistral-small/.test(s)) return 72;
+  if (/intellect-4/.test(s)) return 68;
+  if (/qwen2\.5-coder/.test(s)) return 64;
+  if (/llama3\.2/.test(s)) return 55;
+  if (/lmstudio/.test(s)) return 50;
+  return 10;
+}
+
+const isLowPriorityModel = (m) => /nemotron|particle-ai|lfm-3-1\.7b|flint|scaledown/i.test(`${m.id} ${m.name}`);
+
+const ALL_CATALOG = [...FREE_MODELS, ...CURATED_MODELS].sort((a, b) => modelRank(b) - modelRank(a) || (b.context ?? 0) - (a.context ?? 0));
 const DEFAULT_CFG_MODELS = [
   'ollama/qwen2.5-coder:7b',
   ...(FREE_MODELS.slice(0, 2).map((m) => m.id)),
@@ -958,6 +981,7 @@ function renderCatalog() {
   const needVision = fmVision.getAttribute('aria-pressed') === 'true';
 
   const matches = ALL_CATALOG.filter((m) => {
+    if (prov === 'all' && !q && isLowPriorityModel(m)) return false;
     if (prov !== 'all' && m.provider !== prov) return false;
     if (needTools && m.tools !== true) return false;
     if (needVision && m.vision !== true) return false;

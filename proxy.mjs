@@ -720,8 +720,11 @@ function lookupAlias(name, aliases) {
     list = aliases[name];
   } else {
     const lower = name.toLowerCase();
-    if (isSafeKey(lower) && Object.hasOwn(aliases, lower)) {
-      list = aliases[lower];
+    const match = Object.keys(aliases).find(
+      (key) => isSafeKey(key) && key.toLowerCase() === lower,
+    );
+    if (match) {
+      list = aliases[match];
     }
   }
   if (!Array.isArray(list)) return null;

@@ -83,6 +83,53 @@ test('Gemini receives user text', () => {
   assert.equal(result.status,0,result.stderr);
   assert.equal(JSON.parse(result.stdout).contents[0].parts[0].text,user.content);
 });
+test('Gemini non-streaming response preserves all candidates with distinct finish reasons', () => {
+  const result = geminiToOpenAIResponse({
+    candidates: [
+      {index: 2, content: {parts: [{text: 'one'}, {text: ' more'}]}, finishReason: 'MAX_TOKENS'},
+      {index: 0, content: {parts: [{text: 'two'}]}, finishReason: 'STOP'},
+      {index: 5, content: {parts: []}, finishReason: 'SAFETY'},
+    ],
+    usageMetadata: {promptTokenCount: 4, candidatesTokenCount: 6, totalTokenCount: 10},
+  }, 'demo');
+  assert.deepEqual(result.choices, [
+    {index: 2, message: {role: 'assistant', content: 'one more'}, finish_reason: 'length'},
+    {index: 0, message: {role: 'assistant', content: 'two'}, finish_reason: 'stop'},
+    {index: 5, message: {role: 'assistant', content: ''}, finish_reason: 'content_filter'},
+  ]);
+  assert.deepEqual(result.usage, {prompt_tokens: 4, completion_tokens: 6, total_tokens: 10});
+});
+
+test('Gemini candidate indexes fall back without colliding with explicit indexes', () => {
+  const result = geminiToOpenAIResponse({
+    candidates: [
+      {content: {parts: [{text: 'first'}]}, finishReason: 'STOP'},
+      {index: 0, content: {parts: [{text: 'explicit'}]}, finishReason: 'STOP'},
+      {index: 0, content: {parts: [{text: 'duplicate'}]}, finishReason: 'STOP'},
+      {index: -1, content: {parts: [{text: 'invalid'}]}, finishReason: 'STOP'},
+    ],
+  }, 'demo');
+  assert.deepEqual(result.choices.map(choice => choice.index), [1, 0, 2, 3]);
+  assert.deepEqual(result.choices.map(choice => choice.message.content), ['first', 'explicit', 'duplicate', 'invalid']);
+});
+
+test('Gemini candidate function calls and text stay isolated per choice', () => {
+  const result = geminiToOpenAIResponse({
+    candidates: [
+      {content: {parts: [{functionCall: {name: 'lookup', args: {id: 1}}}]}, finishReason: 'STOP'},
+      {content: {parts: [{text: 'second'}]}, finishReason: 'STOP'},
+    ],
+  }, 'demo');
+  assert.deepEqual(result.choices, [
+    {index: 0, message: {role: 'assistant', content: null, tool_calls: [{id: 'call_0', type: 'function', function: {name: 'lookup', arguments: '{"id":1}'}}]}, finish_reason: 'tool_calls'},
+    {index: 1, message: {role: 'assistant', content: 'second'}, finish_reason: 'stop'},
+  ]);
+  const single = geminiToOpenAIResponse({
+    candidates: [{content: {parts: [{text: 'only'}]}, finishReason: 'STOP'}],
+  }, 'demo');
+  assert.deepEqual(single.choices, [{index: 0, message: {role: 'assistant', content: 'only'}, finish_reason: 'stop'}]);
+});
+
 test('Gemini prompt blocks without candidates are content filters', () => {
   const blocked = {promptFeedback: {blockReason: 'SAFETY'}};
   const choice = geminiToOpenAIResponse(blocked, 'demo').choices[0];

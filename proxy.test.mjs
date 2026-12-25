@@ -615,6 +615,17 @@ test('aliases resolve exact and lowercase keys, ignore prototype keys, and fall 
       assert.equal((await r1.json()).choices[0].message.content, 'default');
       assert.deepEqual(calls, ['1234:speedy', '11434:default']);
 
+      // Lowercase match 'fast' -> resolves mixed-case alias key 'Fast' (regression)
+      calls.length = 0;
+      const r1b = await fetch(`${url}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'fast', messages: [{ role: 'user', content: 'hi' }] }),
+      });
+      assert.equal(r1b.status, 200);
+      assert.equal((await r1b.json()).choices[0].message.content, 'default');
+      assert.deepEqual(calls, ['1234:speedy', '11434:default']);
+
       // Lowercase match 'CODING' -> resolves alias 'coding'
       calls.length = 0;
       const r2 = await fetch(`${url}/v1/chat/completions`, {

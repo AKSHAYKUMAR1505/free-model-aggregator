@@ -639,6 +639,15 @@ test('aliases resolve exact and lowercase keys, ignore prototype keys, and fall 
 
       // Prototype key '__proto__' / 'constructor' is ignored safely and uses configured models
       calls.length = 0;
+      const r3a = await fetch(`${url}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: '__proto__', messages: [{ role: 'user', content: 'hi' }] }),
+      });
+      assert.equal(r3a.status, 200);
+      assert.deepEqual(calls, ['11434:default']);
+
+      calls.length = 0;
       const r3 = await fetch(`${url}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

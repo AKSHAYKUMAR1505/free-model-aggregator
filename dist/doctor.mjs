@@ -24,6 +24,8 @@ function sanitizeError(error, secrets) {
     msg = msg.replaceAll(secret, '[redacted]');
   }
   msg = msg.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]');
+  msg = msg.replace(/(x-goog-api-key\s*[:=]\s*)\S+/gi, '$1[redacted]');
+  msg = msg.replace(/([?&]key=)[^&\s#'"]+/gi, '$1[redacted]');
   return msg.slice(0, MAX_ERROR_LENGTH);
 }
 

@@ -66,6 +66,10 @@ export function convertRequest(route, model, input) {
                 }
                 const batchIds = new Set();
                 for (const call of message.tool_calls){
+                    const name = call?.function?.name;
+                    if (typeof name !== 'string' || !name.trim()) {
+                        throw new Error('Expected a non-blank tool call function name.');
+                    }
                     if (typeof call?.id !== 'string' || call.id.trim() === '') continue;
                     if (batchIds.has(call.id)) {
                         throw new Error('Duplicate assistant tool call ID in the same message.');

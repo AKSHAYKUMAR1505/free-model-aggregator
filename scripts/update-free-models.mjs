@@ -46,7 +46,6 @@ const models = body.data
   }))
   .sort((a, b) => (b.context ?? 0) - (a.context ?? 0) || a.id.localeCompare(b.id));
 
-// Compare against previous snapshot so daily changes are tracked explicitly.
 let prevIds = [];
 try {
   const prev = await import(`file://${process.cwd().replaceAll('\\', '/')}/docs/free-models.mjs?t=${Date.now()}`);
@@ -61,19 +60,23 @@ const nextSet = new Set(models.map((m) => m.id));
 const added = models.map((m) => m.id).filter((id) => !prevSet.has(id));
 const removed = prevIds.filter((id) => !nextSet.has(id));
 
+// Load community/maintainer provider & offer registry.
+const registry = JSON.parse(readFileSync('registry/providers.json', 'utf8'));
+
 const updated = new Date().toISOString().slice(0, 10);
 const out = [
-  '// Auto-generated daily from OpenRouter public :free catalog by scripts/update-free-models.mjs',
+  '// Auto-generated daily from OpenRouter public :free catalog + registry/providers.json',
   '// Keeps docs/index.html strictly offline (default-src \'self\'; connect-src \'none\').',
   `export const FREE_MODELS_UPDATED = ${JSON.stringify(updated)};`,
   `export const FREE_MODELS_DIFF = ${JSON.stringify({ added, removed }, null, 2)};`,
   `export const FREE_MODELS = ${JSON.stringify(models, null, 2)};`,
+  `export const REGISTRY_PROVIDERS = ${JSON.stringify(registry.providers, null, 2)};`,
+  `export const FREE_OFFERS = ${JSON.stringify(registry.offers, null, 2)};`,
   '',
 ].join('\n');
 
 writeFileSync('docs/free-models.mjs', out, 'utf8');
 
-// Also sync the marked live table in README.md if markers exist.
 const START = '<!-- FREE_MODELS_TABLE_START -->';
 const END = '<!-- FREE_MODELS_TABLE_END -->';
 const readme = readFileSync('README.md', 'utf8');
@@ -86,15 +89,14 @@ if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
   });
   const table = [
     START,
-    `*Snapshot updated \`${updated}\` (${models.length} verified \`:free\` models on OpenRouter — [browse & filter all on the live site](https://aryanpatelx.github.io/free-model-aggregator/)).*`,
+    `*Snapshot updated \`${updated}\` (${models.length} verified \`:free\` models on OpenRouter — [browse providers & offers on the live site](https://aryanpatelx.github.io/free-model-aggregator/)).*`,
     '',
     '| Model ID | Context | Capabilities |',
     '| --- | ---: | --- |',
     ...rows,
     END,
   ].join('\n');
-  const next = readme.slice(0, sIdx) + table + readme.slice(eIdx + END.length);
-  writeFileSync('README.md', next, 'utf8');
+  writeFileSync('README.md', readme.slice(0, sIdx) + table + readme.slice(eIdx + END.length), 'utf8');
 }
 
-console.log(`Updated docs/free-models.mjs (${models.length} models) and README.md snapshot (${updated}).`);
+console.log(`Updated docs/free-models.mjs (${models.length} models, ${registry.providers.length} providers, ${registry.offers.length} offers).`);

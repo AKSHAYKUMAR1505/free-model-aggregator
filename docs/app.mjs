@@ -5,7 +5,7 @@ import {
   anthropicSSEToOpenAI,
   geminiSSEToOpenAI,
 } from './wire.mjs';
-import { FREE_MODELS, FREE_MODELS_UPDATED } from './free-models.mjs';
+import { FREE_MODELS, FREE_MODELS_UPDATED, REGISTRY_PROVIDERS, FREE_OFFERS } from './free-models.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -702,8 +702,77 @@ const cfgCopyCmd = $('cfg-copy-cmd');
 const cfgDownload = $('cfg-download');
 const cfgReset = $('cfg-reset');
 
+const offersGrid = $('offers-grid');
+const providersBody = $('providers-body');
+
+if (offersGrid) {
+  for (const o of FREE_OFFERS) {
+    const card = document.createElement('article');
+    card.className = 'model-card';
+    const badges = document.createElement('div');
+    badges.className = 'badge-row';
+    const badge = document.createElement('span');
+    badge.className = 'badge badge-ok';
+    badge.textContent = o.badge;
+    const ver = document.createElement('span');
+    ver.className = 'badge';
+    ver.textContent = `verified ${o.verified}`;
+    badges.append(badge, ver);
+
+    const h = document.createElement('h3');
+    h.textContent = o.provider;
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.style.margin = '0';
+    p.style.fontSize = '13px';
+    p.textContent = o.summary;
+    const a = document.createElement('a');
+    a.href = o.url;
+    a.textContent = 'Check offer ↗';
+    a.style.fontSize = '13px';
+    a.style.fontWeight = '600';
+    a.style.marginTop = 'auto';
+    card.append(badges, h, p, a);
+    offersGrid.append(card);
+  }
+}
+
+if (providersBody) {
+  for (const p of REGISTRY_PROVIDERS) {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    const link = document.createElement('a');
+    link.href = p.signupUrl;
+    link.textContent = `${p.name} ↗`;
+    tdName.append(link);
+
+    const tdType = document.createElement('td');
+    tdType.textContent = p.type === 'local' ? 'Local' : 'Cloud';
+
+    const tdWire = document.createElement('td');
+    const wireCode = document.createElement('code');
+    wireCode.textContent = p.wire;
+    tdWire.append(wireCode);
+
+    const tdKey = document.createElement('td');
+    if (p.keyEnv) {
+      const kc = document.createElement('code');
+      kc.textContent = p.keyEnv;
+      tdKey.append(kc);
+    } else {
+      tdKey.textContent = 'None';
+    }
+
+    const tdNotes = document.createElement('td');
+    tdNotes.textContent = p.notes;
+
+    tr.append(tdName, tdType, tdWire, tdKey, tdNotes);
+    providersBody.append(tr);
+  }
+}
+
 if (fmMeta) {
-  fmMeta.textContent = `Snapshot updated ${FREE_MODELS_UPDATED} from OpenRouter's public :free catalog (${FREE_MODELS.length} models), plus 6 local/opt-in free-tier providers. Zero network calls in this tab.`;
+  fmMeta.textContent = `Updated ${FREE_MODELS_UPDATED} · ${REGISTRY_PROVIDERS.length} verified providers, ${FREE_MODELS.length} OpenRouter :free models, ${FREE_OFFERS.length} active trials/offers. Zero network calls in this tab.`;
 }
 
 function fmtCtx(n) {

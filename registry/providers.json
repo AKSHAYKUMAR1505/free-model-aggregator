@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "updated": "2026-12-25",
+  "providers": [
+    {
+      "id": "openrouter",
+      "name": "OpenRouter (:free)",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://openrouter.ai/api/v1",
+      "keyEnv": "OPENROUTER_API_KEY",
+      "fmaBuiltIn": true,
+      "signupUrl": "https://openrouter.ai/keys",
+      "notes": "Enforces :free slug and numeric zero pricing. Catalog auto-refreshed daily."
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA NIM",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://integrate.api.nvidia.com/v1",
+      "keyEnv": "NVIDIA_API_KEY",
+      "fmaBuiltIn": false,
+      "signupUrl": "https://build.nvidia.com/",
+      "notes": "OpenAI-compatible endpoint with free developer credits across open-weight models. Add via customProviders in fma.json."
+    },
+    {
+      "id": "freepi",
+      "name": "FreePi",
+      "type": "cloud",
+      "wire": "anthropic",
+      "base": "https://inference.freepi.ai",
+      "keyEnv": "FREEPI_API_KEY",
+      "fmaBuiltIn": false,
+      "signupUrl": "https://freepi.ai/",
+      "notes": "Anthropic-compatible inference endpoint (works directly with Claude Code via ANTHROPIC_BASE_URL). Check current limits and terms before sending private code."
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://api.groq.com/openai/v1",
+      "keyEnv": "GROQ_API_KEY",
+      "fmaBuiltIn": true,
+      "signupUrl": "https://console.groq.com/keys",
+      "notes": "Fast OpenAI-compatible inference with a free developer tier (rate-limited per model)."
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini API",
+      "type": "cloud",
+      "wire": "gemini",
+      "base": "https://generativelanguage.googleapis.com",
+      "keyEnv": "GEMINI_API_KEY",
+      "fmaBuiltIn": true,
+      "signupUrl": "https://aistudio.google.com/apikey",
+      "notes": "Translated automatically to/from OpenAI and Anthropic formats by fma serve."
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://api.cerebras.ai/v1",
+      "keyEnv": "CEREBRAS_API_KEY",
+      "fmaBuiltIn": true,
+      "signupUrl": "https://cloud.cerebras.ai/",
+      "notes": "High-throughput OpenAI-compatible endpoint with a free tier."
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://api.mistral.ai/v1",
+      "keyEnv": "MISTRAL_API_KEY",
+      "fmaBuiltIn": true,
+      "signupUrl": "https://console.mistral.ai/api-keys",
+      "notes": "Free experiment tier via La Plateforme (check current rate limits)."
+    },
+    {
+      "id": "github-models",
+      "name": "GitHub Models",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://models.inference.ai.azure.com",
+      "keyEnv": "GITHUB_TOKEN",
+      "fmaBuiltIn": false,
+      "signupUrl": "https://github.com/marketplace/models",
+      "notes": "Free rate-limited prototyping using a GitHub account token. Add via customProviders in fma.json."
+    },
+    {
+      "id": "cloudflare-workers-ai",
+      "name": "Cloudflare Workers AI",
+      "type": "cloud",
+      "wire": "openai",
+      "base": "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1",
+      "keyEnv": "CLOUDFLARE_API_TOKEN",
+      "fmaBuiltIn": false,
+      "signupUrl": "https://dash.cloudflare.com/",
+      "notes": "Daily free neuron allowance via OpenAI-compatible endpoint (replace <ACCOUNT_ID> in customProviders)."
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "type": "local",
+      "wire": "openai",
+      "base": "http://127.0.0.1:11434/v1",
+      "keyEnv": null,
+      "fmaBuiltIn": true,
+      "signupUrl": "https://ollama.com/download",
+      "notes": "Runs 100% locally with no API key or rate limits. fma excludes :cloud / -cloud tags."
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "type": "local",
+      "wire": "openai",
+      "base": "http://127.0.0.1:1234/v1",
+      "keyEnv": null,
+      "fmaBuiltIn": true,
+      "signupUrl": "https://lmstudio.ai/",
+      "notes": "Runs 100% locally with a GUI and OpenAI-compatible server."
+    }
+  ],
+  "offers": [
+    {
+      "provider": "AWS Quick (Plus Trial)",
+      "badge": "30-Day Trial",
+      "summary": "30-day Plus trial reported with 10 agent hours (~10x Free tier). Check exact terms on your account before billing.",
+      "url": "https://aws.amazon.com/quick/",
+      "verified": "2026-12-25"
+    },
+    {
+      "provider": "OpenRouter :free",
+      "badge": "Always Free Tier",
+      "summary": "Zero-cost :free model slugs including 1M-context and tool-calling models (strictly rate-limited; catalog refreshes daily here).",
+      "url": "https://openrouter.ai/models?max_price=0",
+      "verified": "2026-12-25"
+    },
+    {
+      "provider": "Google AI Studio (Gemini API)",
+      "badge": "Free Tier",
+      "summary": "Free API key tier for testing Gemini Flash/Pro models; check current RPM/RPD limits and data policy in AI Studio.",
+      "url": "https://aistudio.google.com/apikey",
+      "verified": "2026-12-25"
+    },
+    {
+      "provider": "NVIDIA NIM",
+      "badge": "Free Credits",
+      "summary": "Developer account grants free trial API credits on build.nvidia.com across open-weight LLMs (speed varies by model).",
+      "url": "https://build.nvidia.com/",
+      "verified": "2026-12-25"
+    },
+    {
+      "provider": "Anthropic Claude for Open Source",
+      "badge": "OSS Grant",
+      "summary": "Maintainers of qualifying open-source repos (or 100+ merged PRs in 12 months) can apply for complimentary Claude access.",
+      "url": "https://www.anthropic.com/news",
+      "verified": "2026-12-25"
+    },
+    {
+      "provider": "OpenAI Codex for Open Source",
+      "badge": "OSS Grant",
+      "summary": "Maintainers of widely used open-source projects can apply for 6 months of ChatGPT Pro / Codex credits (manual review).",
+      "url": "https://openai.com/form/codex-for-oss/",
+      "verified": "2026-12-25"
+    }
+  ]
+}

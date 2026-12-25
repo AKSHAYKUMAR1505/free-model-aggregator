@@ -804,6 +804,11 @@ textarea:focus-visible {
   flex: 0 0 auto;
 }
 
+.section-heading {
+  margin: 22px 0 10px;
+  font-size: 16px;
+}
+
 /* Footer */
 .site-footer {
   margin-top: 24px;

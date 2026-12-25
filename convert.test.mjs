@@ -1128,3 +1128,20 @@ test('convertRequest rejects missing, non-string and blank tool names', async ()
     }
   }
 });
+
+test('openAIToAnthropic falls back to toolu_unknown when tool_calls[].id is empty or whitespace', async () => {
+  const { openAIToAnthropic } = await import('./lib/wire.ts');
+  for (const id of ['', '   ']) {
+    const out = openAIToAnthropic({
+      choices: [{
+        message: {
+          role: 'assistant',
+          content: 'hi',
+          tool_calls: [{ id, type: 'function', function: { name: 'fn', arguments: '{}' } }],
+        },
+        finish_reason: 'tool_calls',
+      }],
+    }, 'claude-test');
+    assert.equal(out.content[1].id, 'toolu_unknown');
+  }
+});

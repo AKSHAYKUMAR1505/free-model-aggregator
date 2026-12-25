@@ -246,7 +246,7 @@ export function openAIToAnthropic(body, model) {
         if (!isRecord(call) || !isRecord(call.function)) continue;
         content.push({
             type: 'tool_use',
-            id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
+            id: typeof call.id === 'string' && call.id.trim().length > 0 ? call.id : 'toolu_unknown',
             name: typeof call.function.name === 'string' ? call.function.name : '',
             input: argumentsOf(call.function.arguments)
         });
@@ -310,7 +310,7 @@ export function openAIToAnthropicRequest(body, model) {
                 if (!isRecord(call) || !isRecord(call.function)) continue;
                 blocks.push({
                     type: 'tool_use',
-                    id: typeof call.id === 'string' ? call.id : 'toolu_unknown',
+                    id: typeof call.id === 'string' && call.id.trim().length > 0 ? call.id : 'toolu_unknown',
                     name: typeof call.function.name === 'string' ? call.function.name : '',
                     input: argumentsOf(call.function.arguments)
                 });

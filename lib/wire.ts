@@ -491,6 +491,11 @@ export async function* anthropicSSEToOpenAI(upstream: ReadableStream<Uint8Array>
         const frame = buffer.slice(0, at);
         buffer = buffer.slice(at + 2);
         const payload = sseData(frame);
+        let eventName = '';
+        for (const line of frame.split('\n')) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('event:')) eventName = trimmed.slice(6).trim();
+        }
         if (payload === null || payload === '') {
           at = buffer.indexOf('\n\n');
           continue;

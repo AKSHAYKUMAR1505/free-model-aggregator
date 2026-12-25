@@ -2,8 +2,10 @@ import { isRecord } from './record.mjs';
 const FIXED_OPENAI_CREATED = 1767225600;
 const FIXED_ANTHROPIC_CREATED_AT = '2026-01-01T00:00:00Z';
 function normalizeStopSequences(stop) {
-    if (typeof stop === 'string') return stop.length > 0 ? [stop] : [];
-    if (Array.isArray(stop)) return stop.filter((s) => typeof s === 'string' && s.length > 0);
+    if (typeof stop === 'string') return stop.length > 0 ? [
+        stop
+    ] : [];
+    if (Array.isArray(stop)) return stop.filter((s)=>typeof s === 'string' && s.length > 0);
     return [];
 }
 export function openAIModelList(models) {
@@ -178,8 +180,8 @@ export function anthropicToOpenAI(body, model) {
         messages
     };
     if (typeof body.max_tokens === 'number') out.max_tokens = body.max_tokens;
-    if (typeof body.temperature === 'number') out.temperature = body.temperature;
-    if (typeof body.top_p === 'number') out.top_p = body.top_p;
+    if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) out.temperature = body.temperature;
+    if (typeof body.top_p === 'number' && Number.isFinite(body.top_p)) out.top_p = body.top_p;
     if (Array.isArray(body.stop_sequences) && body.stop_sequences.length > 0) out.stop = body.stop_sequences;
     if (Array.isArray(body.tools)) {
         const tools = body.tools.flatMap((raw)=>{
@@ -268,6 +270,10 @@ export function openAIToAnthropic(body, model) {
         }
     };
 }
+function imageUrlOf(value) {
+    const url = isRecord(value) ? value.url : value;
+    return typeof url === 'string' ? url : '';
+}
 export function openAIToAnthropicRequest(body, model) {
     const systemParts = [];
     const messages = [];
@@ -326,9 +332,9 @@ export function openAIToAnthropicRequest(body, model) {
                     });
                     continue;
                 }
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
-                    const data = url.match(/^data:([^;]+);base64,(.+)$/);
+                if (part.type === 'image_url') {
+                    const url = imageUrlOf(part.image_url);
+                    const data = url.match(/^data:([^;]+);base64,(.+)$/i);
                     if (data !== null) {
                         blocks.push({
                             type: 'image',
@@ -366,8 +372,8 @@ export function openAIToAnthropicRequest(body, model) {
         messages
     };
     if (systemParts.length > 0) out.system = systemParts.join('\n');
-    if (typeof body.temperature === 'number') out.temperature = body.temperature;
-    if (typeof body.top_p === 'number') out.top_p = body.top_p;
+    if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) out.temperature = body.temperature;
+    if (typeof body.top_p === 'number' && Number.isFinite(body.top_p)) out.top_p = body.top_p;
     const stopSequences = normalizeStopSequences(body.stop);
     if (stopSequences.length > 0) out.stop_sequences = stopSequences;
     if (Array.isArray(body.tools)) {
@@ -420,6 +426,15 @@ export function openAIToAnthropicRequest(body, model) {
     if (body.stream === true) out.stream = true;
     return out;
 }
+function anthropicUsage(usage) {
+    const prompt_tokens = numberOrZero(usage.input_tokens) + numberOrZero(usage.cache_creation_input_tokens) + numberOrZero(usage.cache_read_input_tokens);
+    const completion_tokens = numberOrZero(usage.output_tokens);
+    return {
+        prompt_tokens,
+        completion_tokens,
+        total_tokens: prompt_tokens + completion_tokens
+    };
+}
 export function anthropicToOpenAIResponse(body, model) {
     const content = [];
     const calls = [];
@@ -467,11 +482,7 @@ export function anthropicToOpenAIResponse(body, model) {
                 finish_reason: finishReasonOf(body.stop_reason)
             }
         ],
-        usage: {
-            prompt_tokens: numberOrZero(usage.input_tokens),
-            completion_tokens: numberOrZero(usage.output_tokens),
-            total_tokens: numberOrZero(usage.input_tokens) + numberOrZero(usage.output_tokens)
-        }
+        usage: anthropicUsage(usage)
     };
 }
 function openAIChunk(model, delta, finish, usage) {
@@ -511,10 +522,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
     const toolIndexes = new Map();
     let nextToolIndex = 0;
     let started = false;
-    const usage = {
-        prompt_tokens: 0,
-        completion_tokens: 0
-    };
+    let usage = {};
     let finish = null;
     let doneSent = false;
     const first = ()=>{
@@ -529,10 +537,7 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
         if (finish === null || doneSent) return '';
         doneSent = true;
         const parts = [];
-        parts.push(sseEvent(null, openAIChunk(model, {}, finish, {
-            prompt_tokens: numberOrZero(usage.prompt_tokens),
-            completion_tokens: numberOrZero(usage.completion_tokens)
-        })));
+        parts.push(sseEvent(null, openAIChunk(model, {}, finish, anthropicUsage(usage))));
         parts.push('data: [DONE]\n\n');
         return parts.join('');
     };
@@ -567,10 +572,17 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
                     at = buffer.indexOf('\n\n');
                     continue;
                 }
+                if (body.type === 'error' || eventName === 'error') {
+                    const error = isRecord(body.error) ? body.error : {};
+                    const message = typeof error.message === 'string' && error.message.trim() !== '' ? error.message : 'Anthropic stream failed';
+                    const code = typeof error.type === 'string' && error.type.trim() !== '' ? error.type : 'stream_error';
+                    yield sseEvent(null, openAIError(message, 'api_error', code));
+                    throw new Error(`Anthropic stream error ${code}: ${message}`);
+                }
                 let out = '';
                 const blockIndex = typeof body.index === 'number' ? body.index : undefined;
                 if (body.type === 'message_start' && isRecord(body.message) && isRecord(body.message.usage)) {
-                    usage.prompt_tokens = numberOrZero(body.message.usage.input_tokens);
+                    usage = body.message.usage;
                 }
                 if (body.type === 'content_block_delta' && isRecord(body.delta)) {
                     if (body.delta.type === 'text_delta' && typeof body.delta.text === 'string' && body.delta.text !== '') {
@@ -612,9 +624,18 @@ export async function* anthropicSSEToOpenAI(upstream, model) {
                     }, null, null));
                 }
                 if (body.type === 'content_block_stop') toolIndexes.delete(blockIndex);
-                if (body.type === 'message_delta' && isRecord(body.delta) && body.delta.stop_reason !== undefined) {
-                    finish = finishReasonOf(body.delta.stop_reason);
-                    if (isRecord(body.usage)) usage.completion_tokens = numberOrZero(body.usage.output_tokens);
+                if (body.type === 'message_delta') {
+                    if (isRecord(body.usage)) {
+                        for (const key of [
+                            'input_tokens',
+                            'cache_creation_input_tokens',
+                            'cache_read_input_tokens',
+                            'output_tokens'
+                        ]){
+                            if (body.usage[key] != null) usage[key] = body.usage[key];
+                        }
+                    }
+                    if (isRecord(body.delta) && body.delta.stop_reason !== undefined) finish = finishReasonOf(body.delta.stop_reason);
                 }
                 if (out !== '') yield out;
                 at = buffer.indexOf('\n\n');
@@ -687,9 +708,9 @@ export function openAIToGeminiRequest(body, model) {
                 if (part.type === 'text' && typeof part.text === 'string') parts.push({
                     text: part.text
                 });
-                if (part.type === 'image_url' && isRecord(part.image_url)) {
-                    const url = typeof part.image_url.url === 'string' ? part.image_url.url : '';
-                    const data = url.match(/^data:([^;]+);base64,(.+)$/);
+                if (part.type === 'image_url') {
+                    const url = imageUrlOf(part.image_url);
+                    const data = url.match(/^data:([^;]+);base64,(.+)$/i);
                     if (data !== null) parts.push({
                         inlineData: {
                             mimeType: data[1],
@@ -717,11 +738,11 @@ export function openAIToGeminiRequest(body, model) {
     const generationConfig = {};
     if (typeof body.n === 'number' && Number.isInteger(body.n) && body.n > 0) generationConfig.candidateCount = body.n;
     if (typeof body.max_tokens === 'number') generationConfig.maxOutputTokens = body.max_tokens;
-    if (typeof body.temperature === 'number') generationConfig.temperature = body.temperature;
-    if (typeof body.top_p === 'number') generationConfig.topP = body.top_p;
-    if (typeof body.seed === 'number') generationConfig.seed = body.seed;
-    if (typeof body.frequency_penalty === 'number') generationConfig.frequencyPenalty = body.frequency_penalty;
-    if (typeof body.presence_penalty === 'number') generationConfig.presencePenalty = body.presence_penalty;
+    if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) generationConfig.temperature = body.temperature;
+    if (typeof body.top_p === 'number' && Number.isFinite(body.top_p)) generationConfig.topP = body.top_p;
+    if (typeof body.seed === 'number' && Number.isFinite(body.seed)) generationConfig.seed = body.seed;
+    if (typeof body.frequency_penalty === 'number' && Number.isFinite(body.frequency_penalty)) generationConfig.frequencyPenalty = body.frequency_penalty;
+    if (typeof body.presence_penalty === 'number' && Number.isFinite(body.presence_penalty)) generationConfig.presencePenalty = body.presence_penalty;
     const stopSequences = normalizeStopSequences(body.stop);
     if (stopSequences.length > 0) generationConfig.stopSequences = stopSequences;
     const format = isRecord(body.response_format) ? body.response_format.type : undefined;
@@ -758,6 +779,17 @@ function geminiFinishReasonOf(reason, hasCalls) {
     if (reason === 'MAX_TOKENS') return 'length';
     if (reason === 'SAFETY' || reason === 'RECITATION' || reason === 'BLOCKLIST' || reason === 'PROHIBITED_CONTENT') return 'content_filter';
     return 'stop';
+}
+function geminiUsage(metadata) {
+    const prompt_tokens = numberOrZero(metadata.promptTokenCount);
+    const completion_tokens = numberOrZero(metadata.candidatesTokenCount);
+    const total = metadata.totalTokenCount;
+    const total_tokens = typeof total === 'number' && Number.isFinite(total) ? total : prompt_tokens + completion_tokens + numberOrZero(metadata.toolUsePromptTokenCount) + numberOrZero(metadata.thoughtsTokenCount);
+    return {
+        prompt_tokens,
+        completion_tokens,
+        total_tokens
+    };
 }
 export function geminiToOpenAIResponse(body, model) {
     const candidates = Array.isArray(body.candidates) ? body.candidates : [];
@@ -813,11 +845,7 @@ export function geminiToOpenAIResponse(body, model) {
                 finish_reason: finish
             }
         ],
-        usage: {
-            prompt_tokens: numberOrZero(usage.promptTokenCount),
-            completion_tokens: numberOrZero(usage.candidatesTokenCount),
-            total_tokens: numberOrZero(usage.totalTokenCount)
-        }
+        usage: geminiUsage(usage)
     };
 }
 export async function* geminiSSEToOpenAI(upstream, model) {
@@ -832,11 +860,7 @@ export async function* geminiSSEToOpenAI(upstream, model) {
     let finishReason;
     let finishIndex = 0;
     const callers = new Set();
-    let sawUsage = false;
-    const usage = {
-        prompt_tokens: 0,
-        completion_tokens: 0
-    };
+    let usage = null;
     const first = ()=>{
         if (started) return '';
         started = true;
@@ -847,7 +871,7 @@ export async function* geminiSSEToOpenAI(upstream, model) {
     };
     const finishText = ()=>{
         const finish = blocked ? 'content_filter' : geminiFinishReasonOf(finishReason, callers.has(finishIndex));
-        return sseEvent(null, openAIChunk(model, {}, finish, sawUsage ? usage : null)) + 'data: [DONE]\n\n';
+        return sseEvent(null, openAIChunk(model, {}, finish, usage && geminiUsage(usage))) + 'data: [DONE]\n\n';
     };
     try {
         for(;;){
@@ -877,6 +901,12 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                 if (!isRecord(body)) {
                     at = buffer.indexOf('\n\n');
                     continue;
+                }
+                if (isRecord(body.error)) {
+                    const message = typeof body.error.message === 'string' && body.error.message !== '' ? body.error.message : 'Gemini stream failed';
+                    const code = typeof body.error.code === 'number' ? String(body.error.code) : typeof body.error.status === 'string' && body.error.status !== '' ? body.error.status : 'stream_error';
+                    yield sseEvent(null, openAIError(message, 'api_error', code));
+                    throw new Error(`Gemini stream error ${code}: ${message}`);
                 }
                 let out = '';
                 const candidates = Array.isArray(body.candidates) ? body.candidates : [];
@@ -924,9 +954,20 @@ export async function* geminiSSEToOpenAI(upstream, model) {
                     }
                 }
                 if (isRecord(body.usageMetadata)) {
-                    usage.prompt_tokens = numberOrZero(body.usageMetadata.promptTokenCount);
-                    usage.completion_tokens = numberOrZero(body.usageMetadata.candidatesTokenCount);
-                    sawUsage = true;
+                    usage ??= {};
+                    for (const key of [
+                        'promptTokenCount',
+                        'candidatesTokenCount',
+                        'thoughtsTokenCount',
+                        'toolUsePromptTokenCount'
+                    ]){
+                        const count = body.usageMetadata[key];
+                        if (typeof count !== 'number' || !Number.isFinite(count) || count === numberOrZero(usage[key])) continue;
+                        usage[key] = count;
+                        delete usage.totalTokenCount;
+                    }
+                    const total = body.usageMetadata.totalTokenCount;
+                    if (typeof total === 'number' && Number.isFinite(total)) usage.totalTokenCount = total;
                 }
                 if (out !== '') yield out;
                 at = buffer.indexOf('\n\n');

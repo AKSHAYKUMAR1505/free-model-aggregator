@@ -6,6 +6,8 @@ You can run the converter and tests with Node.js 24 without a provider account, 
 
 Pick an [open starter issue](https://github.com/AryanPatelx/free-model-aggregator/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or bring a small example you found in the [browser demo](https://aryanpatelx.github.io/free-model-aggregator/). Check [open pull requests](https://github.com/AryanPatelx/free-model-aggregator/pulls) for overlap. If someone is already working on it, a second test case or a review can help.
 
+Issues labeled `good first issue` (and `first-time-contributors-only`) are reserved for first-time contributors to this repository so newcomers always have a clean entry point. Returning contributors are welcome on any intermediate `help wanted` issue (such as #10, #16, #19, #25, or #56) or new bug reports.
+
 For example, select OpenAI → Gemini and load this request using synthetic data.
 
 ```json

@@ -1,10 +1,30 @@
 {
   "name": "free-model-aggregator",
-  "version": "0.2.0",
-  "description": "Offline chat request conversion and explicit model fallback for Ollama and OpenRouter",
+  "version": "0.4.0",
+  "description": "Local streaming proxy, config aliases, latency-aware failover, and offline request conversion across 7 providers (Ollama, LM Studio, OpenRouter, Groq, Cerebras, Mistral, Gemini)",
   "type": "module",
   "license": "MIT",
+  "author": "AryanPatelx",
+  "keywords": [
+    "llm",
+    "proxy",
+    "openai",
+    "anthropic",
+    "gemini",
+    "ollama",
+    "lmstudio",
+    "openrouter",
+    "groq",
+    "cerebras",
+    "mistral",
+    "failover",
+    "streaming",
+    "claude-code"
+  ],
   "repository": "github:AryanPatelx/free-model-aggregator",
+  "bugs": {
+    "url": "https://github.com/AryanPatelx/free-model-aggregator/issues"
+  },
   "homepage": "https://aryanpatelx.github.io/free-model-aggregator/",
   "engines": {
     "node": ">=24"
@@ -14,11 +34,22 @@
   },
   "exports": {
     ".": "./dist/convert.mjs",
-    "./router": "./dist/router.mjs"
+    "./router": "./dist/router.mjs",
+    "./adapters": "./dist/adapters.mjs",
+    "./config": "./dist/config.mjs",
+    "./state": "./dist/state.mjs",
+    "./doctor": "./dist/doctor.mjs",
+    "./proxy": "./dist/proxy.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test",

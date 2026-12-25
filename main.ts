@@ -351,8 +351,12 @@ async function deliver(
   if (clientApi === 'openai' && wire === 'anthropic') {
     if (stream && upstream.body !== null) {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      for await (const chunk of anthropicSSEToOpenAI(upstream.body, routedModel)) res.write(chunk);
-      res.end();
+      try {
+        for await (const chunk of anthropicSSEToOpenAI(upstream.body, routedModel)) res.write(chunk);
+      } finally {
+        // A provider error has already sent an SSE error frame after the HTTP headers.
+        res.end();
+      }
       return;
     }
     const answer: unknown = await upstream.json();

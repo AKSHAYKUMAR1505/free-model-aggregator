@@ -815,6 +815,76 @@ function buildOfferCard(o) {
   return card;
 }
 
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Theme switcher (dark default, zero transition smear per better-motion)
+const themeToggle = $('theme-toggle');
+function applyTheme(next) {
+  document.documentElement.classList.add('theme-switching');
+  if (next === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+    if (themeToggle) themeToggle.textContent = '☾';
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    if (themeToggle) themeToggle.textContent = '☀';
+  }
+  try { localStorage.setItem('fma-theme', next); } catch { /* ignore */ }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('theme-switching');
+    });
+  });
+}
+try {
+  const saved = localStorage.getItem('fma-theme');
+  if (saved === 'light') applyTheme('light');
+} catch { /* ignore */ }
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    applyTheme(isLight ? 'dark' : 'light');
+  });
+}
+
+// Pointer spotlight + clamped 3D tilt (<= 4.5deg, resets on leave)
+function attachCardMotion(card) {
+  if (REDUCED_MOTION) return;
+  if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+    card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+    card.style.setProperty('--tilt-x', `${((0.5 - y) * 7).toFixed(2)}deg`);
+    card.style.setProperty('--tilt-y', `${((x - 0.5) * 7).toFixed(2)}deg`);
+  });
+  const reset = () => {
+    card.style.setProperty('--tilt-x', '0deg');
+    card.style.setProperty('--tilt-y', '0deg');
+  };
+  card.addEventListener('pointerleave', reset);
+  card.addEventListener('pointercancel', reset);
+}
+
+// Count-up stat numbers on initial load
+function countUpStat(el, target) {
+  if (!el) return;
+  if (REDUCED_MOTION || target <= 0) {
+    el.textContent = String(target);
+    return;
+  }
+  const start = performance.now();
+  const dur = 680;
+  function tick(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = String(Math.round(target * eased));
+    if (t < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
 const DEAL_OFFERS = FREE_OFFERS.filter((item) => item.category !== 'endpoint');
 function renderDeals(filter = 'all') {
   if (!offersGrid) return;
@@ -824,7 +894,15 @@ function renderDeals(filter = 'all') {
     if (filter === 'nocard') return o.cardRequired === false;
     return o.category === filter;
   });
-  for (const o of list) offersGrid.append(buildOfferCard(o));
+  list.forEach((o, idx) => {
+    const c = buildOfferCard(o);
+    attachCardMotion(c);
+    if (!REDUCED_MOTION) {
+      c.classList.add('card-enter');
+      c.style.animationDelay = `${Math.min(idx * 45, 360)}ms`;
+    }
+    offersGrid.append(c);
+  });
 }
 renderDeals('all');
 
@@ -839,17 +917,24 @@ for (const btn of document.querySelectorAll('[data-offer-filter]')) {
 }
 
 if (endpointsGrid) {
-  for (const o of FREE_OFFERS.filter((item) => item.category === 'endpoint')) {
-    endpointsGrid.append(buildOfferCard(o));
-  }
+  FREE_OFFERS.filter((item) => item.category === 'endpoint').forEach((o, idx) => {
+    const c = buildOfferCard(o);
+    attachCardMotion(c);
+    if (!REDUCED_MOTION) {
+      c.classList.add('card-enter');
+      c.style.animationDelay = `${Math.min(idx * 45, 320)}ms`;
+    }
+    endpointsGrid.append(c);
+  });
 }
 
-if (statOffers) statOffers.textContent = String(FREE_OFFERS.length);
-if (statModels) statModels.textContent = String(ALL_CATALOG.length);
-if (statProviders) statProviders.textContent = String(REGISTRY_PROVIDERS.length);
-if (statNoCard) statNoCard.textContent = String(FREE_OFFERS.filter((o) => o.cardRequired === false).length);
+countUpStat(statOffers, FREE_OFFERS.length);
+countUpStat(statModels, ALL_CATALOG.length);
+countUpStat(statProviders, REGISTRY_PROVIDERS.length);
+countUpStat(statNoCard, FREE_OFFERS.filter((o) => o.cardRequired === false).length);
 
-// Book-page switcher (Free Trials <-> Free API) with page-turn animation
+// Book-page switcher (Free Trials <-> Free API) with page-turn animation + traveling indicator
+const bookSwitcher = document.querySelector('.book-switcher');
 const bookBtnTrials = $('book-btn-trials');
 const bookBtnApi = $('book-btn-api');
 const pageTrials = $('page-trials');
@@ -861,6 +946,7 @@ function openBookPage(target) {
   if (target === currentBookPage) return;
   const goingRight = target === 'api';
   currentBookPage = target;
+  if (bookSwitcher) bookSwitcher.setAttribute('data-active', target);
 
   // Ensure main workbench tab is visible
   const mainTab = $('tab-models');

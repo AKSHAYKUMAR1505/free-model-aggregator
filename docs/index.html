@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
   <title>Free Model Aggregator · Offline Workbench</title>
-  <link rel="stylesheet" href="style.css?v=20261225-7">
-  <script type="module" src="app.mjs?v=20261225-7"></script>
+  <link rel="stylesheet" href="style.css?v=20261225-8">
+  <script type="module" src="app.mjs?v=20261225-8"></script>
 </head>
 <body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-a"></div>
+    <div class="ambient-orb orb-b"></div>
+    <div class="ambient-grid"></div>
+  </div>
   <main class="shell">
     <header class="site-header">
       <div class="brand">
@@ -19,12 +24,14 @@
       <nav class="header-links" aria-label="Project links">
         <a href="#page-trials" data-open-page="trials">Free Trials</a>
         <a href="#page-api" data-open-page="api">Free API</a>
+        <button type="button" class="nav-outline theme-toggle" id="theme-toggle" aria-label="Toggle light or dark theme" title="Toggle theme">☀</button>
         <a class="nav-outline" href="https://github.com/AryanPatelx/free-model-aggregator">★ Star</a>
         <a class="star-link" href="https://github.com/AryanPatelx/free-model-aggregator/issues/new?title=Suggest+free+provider+or+offer">＋ Suggest a deal</a>
       </nav>
     </header>
 
     <div class="book-switcher" role="tablist" aria-label="Main pages">
+      <div class="book-indicator" id="book-indicator" aria-hidden="true"></div>
       <button type="button" class="book-btn active" id="book-btn-trials" role="tab" aria-selected="true" aria-controls="page-trials">Free Trials</button>
       <button type="button" class="book-btn" id="book-btn-api" role="tab" aria-selected="false" aria-controls="page-api">Free API</button>
     </div>

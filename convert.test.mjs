@@ -21,6 +21,30 @@ test('OpenAI to Anthropic and back preserves system text and Unicode', () => {
   assert.equal(back.status,0,back.stderr);
   assert.deepEqual(JSON.parse(back.stdout).messages,chat.messages);
 });
+test('OpenAI to Gemini preserves tool choice alongside function declarations', async () => {
+  const { openAIToGeminiRequest } = await import('./lib/wire.ts');
+  const tools = ['get_time', 'get_date'].map(name => ({ type: 'function', function: { name } }));
+  for (const [tool_choice, expected] of [
+    ['none', { mode: 'NONE' }],
+    ['auto', { mode: 'AUTO' }],
+    ['required', { mode: 'ANY' }],
+    [{ type: 'function', function: { name: 'get_date' } }, { mode: 'ANY', allowedFunctionNames: ['get_date'] }],
+  ]) {
+    const out = openAIToGeminiRequest({ ...chat, tools, tool_choice }, 'target');
+    assert.deepEqual(out.toolConfig, { functionCallingConfig: expected });
+    assert.deepEqual(out.tools[0].functionDeclarations.map(fn => fn.name), ['get_time', 'get_date']);
+  }
+});
+
+test('Gemini omits toolConfig for an omitted or incomplete choice', async () => {
+  const { openAIToGeminiRequest } = await import('./lib/wire.ts');
+  const tools = [{ type: 'function', function: { name: 'get_time' } }];
+  for (const fields of [{}, { tool_choice: { type: 'function' } }, { tool_choice: { type: 'function', function: { name: ' ' } } }]) {
+    const out = openAIToGeminiRequest({ ...chat, tools, ...fields }, 'target');
+    assert.equal(Object.hasOwn(out, 'toolConfig'), false);
+  }
+});
+
 test('OpenAI and Anthropic preserve tool choices with tools present', () => {
   const tools = [{type:'function', function:{name:'hi', parameters:{type:'object', properties:{}}}}];
   for (const [openai, anthropic] of [

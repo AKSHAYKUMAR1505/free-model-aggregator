@@ -31,6 +31,11 @@ export function convertRequest(route, model, input) {
          (m.role === 'assistant' && m.tool_calls?.length)))) {
     throw new Error('Expected a nonempty messages array with supported roles and content.');
   }
+  if (route === 'anthropic-to-openai' && body.messages.some(m =>
+      Array.isArray(m.content) && m.content.length === 0 &&
+      !(m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0))) {
+    throw new Error('Expected a non-empty content array unless the assistant supplies tool calls.');
+  }
   if (Object.hasOwn(body, 'max_tokens') && (!Number.isSafeInteger(body.max_tokens) || body.max_tokens <= 0)) {
     throw new Error('Expected max_tokens to be a positive integer.');
   }

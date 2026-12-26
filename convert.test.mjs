@@ -1187,3 +1187,16 @@ test('openAIToAnthropic falls back to toolu_unknown when tool_calls[].id is empt
     assert.equal(out.content[1].id, 'toolu_unknown');
   }
 });
+
+test('anthropic-to-openai rejects empty content arrays except for assistant tool calls', async () => {
+  const { convertRequest } = await import('./lib/convert.ts');
+  const convert = messages => convertRequest('anthropic-to-openai', 'target', { messages });
+  const tool_calls = [{id:'call-1', type:'function', function:{name:'weather', arguments:'{}'}}];
+
+  assert.throws(() => convert([{role:'user', content:[]}]), /non-empty content array/i);
+  assert.throws(() => convert([user, {role:'assistant', content:[], tool_calls:[]}]), /non-empty content array/i);
+  assert.throws(() => convert([{role:'user', content:[], tool_calls}]), /non-empty content array/i);
+  assert.doesNotThrow(() => convert([user, {role:'assistant', content:[], tool_calls}]));
+  const blocks = [{type:'text', text:'Hello'}];
+  assert.deepEqual(convert([{role:'user', content:blocks}]).messages, [{role:'user', content:blocks}]);
+});

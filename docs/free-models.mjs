@@ -609,11 +609,11 @@ export const FREE_OFFERS = [
   {
     "provider": "OpenRouter",
     "category": "endpoint",
-    "badge": "50/DAY",
-    "credit": "50/DAY",
+    "badge": "50 RPD",
+    "credit": "50–1K req/day",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": ":free models: 20 RPM and 50 RPD; 1,000 RPD after buying $10 lifetime credits; failed attempts count. Models: nvidia/nemotron-3.5-super-vl:free, nvidia/nemotron-3-ultra:free, nvidia/nemotron-3.5-lightning:free, openrouter/free. Free roster and provider capacity rotate, and the higher daily cap requires a $10 credit purchase.",
+    "summary": ":free models: 20 RPM, 50 req/day free (bumps to 1,000 req/day if you ever bought $10 lifetime credits — :free models stay $0). Failed attempts count. Models: Nemotron 3.5 Super VL, Nemotron 3 Ultra, openrouter/free.",
     "url": "https://openrouter.ai/settings/keys",
     "verified": "2026-12-26"
   },
@@ -631,22 +631,22 @@ export const FREE_OFFERS = [
   {
     "provider": "Cloudflare Workers AI",
     "category": "endpoint",
-    "badge": "10K/DAY",
-    "credit": "10K/DAY",
+    "badge": "10K NEURONS",
+    "credit": "10K Neurons/day",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "10,000 Neurons/day total across models, resetting 00:00 UTC; text generation generally 300 RPM. Models: @cf/openai/gpt-oss-120b, @cf/qwen/qwen3.8-27b, @cf/google/gemma-4-26b-a4b-it, @cf/meta/llama-3.3-70b-instruct-fp8-fast. Daily Neuron pool is small for large models and some frontier models require Workers Paid or prepaid credits.",
+    "summary": "10,000 Neurons/day across models (resets 00:00 UTC; text gen generally 300 RPM). Models: Qwen 3.8 27B, Gemma 4 26B, Llama 3.3 70B, GLM-4.7-Flash.",
     "url": "https://dash.cloudflare.com",
     "verified": "2026-12-26"
   },
   {
     "provider": "Groq",
     "category": "endpoint",
-    "badge": "100/DAY",
-    "credit": "100/DAY",
+    "badge": "100 RPD",
+    "credit": "100 req/d · 200K tok/d",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "Chat models: 10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD per model; organization-level. Models: openai/gpt-oss-120b, qwen/qwen3.8-27b, openai/gpt-oss-20b. Free limits were sharply reduced in December 2026 and exact account limits may vary.",
+    "summary": "Chat models: 100 req/day · 200,000 tokens/day · 10 RPM · 8,000 TPM per model (org-level). Models: Qwen 3.8 27B, gpt-oss-120b, gpt-oss-20b. Limits sharply reduced Dec 2026.",
     "url": "https://console.groq.com/keys",
     "verified": "2026-12-26"
   },
@@ -654,10 +654,10 @@ export const FREE_OFFERS = [
     "provider": "Z.AI (Zhipu GLM)",
     "category": "endpoint",
     "badge": "FREE",
-    "credit": "FREE",
+    "credit": "Free Flash + Promos",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "dynamic (free Flash models listed at $0; rate limits not published). Models: GLM-4.7-Flash, GLM-4.6V-Flash, GLM-4.5-Flash. Only the Flash models are free; flagship GLM-5.x models are paid.",
+    "summary": "Permanent $0 API Flash models (GLM-4.7-Flash, GLM-4.6V-Flash, GLM-4.5-Flash). Also runs limited weekend ZCode app giveaways (100M–500M tokens on GLM-5.3 / GLM-5.3-Flash, in-app only).",
     "url": "https://docs.z.ai/guides/overview/quick-start",
     "verified": "2026-12-26"
   },
@@ -686,11 +686,11 @@ export const FREE_OFFERS = [
   {
     "provider": "Requesty",
     "category": "endpoint",
-    "badge": "200/DAY",
-    "credit": "200/DAY",
+    "badge": "200 RPD",
+    "credit": "200 req/day",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "20 RPM and 200 RPD for new organizations across free models; 60 RPM / 1,000 RPD for paying organizations. Models: nvidia/nemotron-3-ultra-550b-a55b, google/gemma-4-31b-it, nvidia/nemotron-3.5-lightning-30b-a3b. Free lineup small and explicitly temporary; some free providers may retain prompts/train.",
+    "summary": "200 req/day · 20 RPM across free models (new orgs; 60 RPM / 1,000 req/day for paying orgs). OpenAI + Anthropic compatible. Models: Nemotron 3 Ultra 550B, Gemma 4 31B, Nemotron 3.5 Lightning.",
     "url": "https://app.requesty.ai/sign-up",
     "verified": "2026-12-26"
   },
@@ -725,39 +725,6 @@ export const FREE_OFFERS = [
     "cardRequired": false,
     "summary": "First 200M tokens free per current model per account (50M finance/law); Tier 1 2000 RPM, 2M-16M TPM requires payment method. Models: voyage-4-large, voyage-context-4, voyage-multimodal-3.5, rerank-3. Embeddings/rerankers only, no chat LLM; free tokens exclude Batch API.",
     "url": "https://dashboard.voyageai.com",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "iFlytek Spark (Xingchen MaaS)",
-    "category": "trial",
-    "badge": "1B TOK",
-    "credit": "1B TOK",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "New users free 1B Spark-X2.6 tokens; promotion 2026-11-17 to 2026-12-31. Models: spark-x2.6. China MaaS platform; official page did not state post-claim validity or rate limit.",
-    "url": "https://maas.xfyun.cn/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Tencent Hunyuan (TokenHub)",
-    "category": "trial",
-    "badge": "1M TOK",
-    "credit": "1M TOK",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Up to 1M free tokens per model for new users, once per primary account per model; claim by 2026-12-31, valid 90 days from claim. Models: Tencent Hunyuan Hy4, DeepSeek-V4-Pro, GLM-5.3, Kimi K3.1 Pro. Claim in TokenHub Model Gallery or auto-claim on first API call; service stops after quota unless post-paid billing enabled.",
-    "url": "https://www.tencentcloud.com/act/pro/tokenhub",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "DigitalOcean",
-    "category": "trial",
-    "badge": "$200",
-    "credit": "$200",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "$200, 60-day free trial (offer valid Oct 21-Dec 31 per official landing page; extra $50 GPU Droplet credit on that offer). Models: Claude / GPT frontier models via Gradient AI Platform (pay-as-you-go), Llama via Gradient, DeepSeek via Gradient. Valid credit card required and the $200 offer is time-boxed to Dec 31; standard new-account credit was reported reduced to $5/90 days in July 2026, so claim via the offer page.",
-    "url": "https://try.digitalocean.com/migration-comparison/",
     "verified": "2026-12-26"
   },
   {

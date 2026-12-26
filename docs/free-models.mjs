@@ -585,17 +585,6 @@ export const REGISTRY_PROVIDERS = [
 ];
 export const FREE_OFFERS = [
   {
-    "provider": "AWS Quick (Plus Trial)",
-    "category": "trial",
-    "badge": "1 Month Trial",
-    "credit": "1 month",
-    "duration": "1 month",
-    "cardRequired": false,
-    "summary": "Full 1-month Plus trial giving ~10x higher usage and storage limits across chat, research, flows, and desktop files (includes 10 agent hours).",
-    "url": "https://aws.amazon.com/quick/",
-    "verified": "2026-12-25"
-  },
-  {
     "provider": "FreePi",
     "category": "endpoint",
     "badge": "Free Endpoint",
@@ -607,39 +596,6 @@ export const FREE_OFFERS = [
     "verified": "2026-12-25"
   },
   {
-    "provider": "Cloudflare Workers AI",
-    "category": "endpoint",
-    "badge": "10K/DAY",
-    "credit": "10K/DAY",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "10,000 Neurons/day total across models, resetting 00:00 UTC; text generation generally 300 RPM. Models: @cf/openai/gpt-oss-120b, @cf/qwen/qwen3.8-27b, @cf/google/gemma-4-26b-a4b-it, @cf/meta/llama-3.3-70b-instruct-fp8-fast. Daily Neuron pool is small for large models and some frontier models require Workers Paid or prepaid credits.",
-    "url": "https://dash.cloudflare.com",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Databricks Free Edition",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: databricks-gpt-oss-120b, databricks-meta-llama-3-3-70b-instruct, databricks-gemma-3-12b. Non-commercial only, unpublished daily quota can shut compute down, Databricks may train on your data.",
-    "url": "https://www.databricks.com/learn/free-edition",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Gitee AI (MoArk)",
-    "category": "endpoint",
-    "badge": "100/DAY",
-    "credit": "100/DAY",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "100 free model calls/day/account on free trial access token; then paid resource pack required. Models: DeepSeek-R1, DeepSeek, Qwen. Gitee account login required.",
-    "url": "https://moark.ai/docs/getting-started",
-    "verified": "2026-12-26"
-  },
-  {
     "provider": "Google Gemini API / AI Studio",
     "category": "endpoint",
     "badge": "FREE",
@@ -648,105 +604,6 @@ export const FREE_OFFERS = [
     "cardRequired": false,
     "summary": "dynamic per project/model in AI Studio; published examples include Gemini Decision 2 at 200 RPM, 50,000 TPM, 10,000 RPD and Transcribe 1 at 30 RPM, 100,000 TPM, 300 RPD. Models: Gemini 4 Hydrogen, Gemini 3.6 Flash, Gemini 3.5 Flash-Lite, Gemini 2.5 Flash-Lite. Free-tier content may be used to improve Google products and flagship Carbon/Neon models are excluded.",
     "url": "https://aistudio.google.com/apikey",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Groq",
-    "category": "endpoint",
-    "badge": "100/DAY",
-    "credit": "100/DAY",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Chat models: 10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD per model; organization-level. Models: openai/gpt-oss-120b, qwen/qwen3.8-27b, openai/gpt-oss-20b. Free limits were sharply reduced in December 2026 and exact account limits may vary.",
-    "url": "https://console.groq.com/keys",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "io.net Intelligence",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Standard $0/mo plan: free light daily access/credits refreshing daily (exact token allowance dynamic), 100 images or 3 videos/day. Models: deepseek-ai/DeepSeek-V4-Pro, zai-org/GLM-5.3, deepseek-ai/DeepSeek-R1-0528. Free daily allowance is unpublished/dynamic and pauses until refresh unless IO Credits are bought.",
-    "url": "https://io.net/intelligence",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "JetBrains AI Free",
-    "category": "endpoint",
-    "badge": "$3/MO",
-    "credit": "$3/MO",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "3 AI credits per 30 days (1 credit = $1 of model usage), unlimited AI code completion; 30-day AI Pro trial on first activation. Models: Claude models via JetBrains AI, GPT models via JetBrains AI, Gemini models via JetBrains AI. Only in commercial JetBrains IDEs; IDE only, no API key.",
-    "url": "https://www.jetbrains.com/store/ai/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Kilo Code Gateway",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: kilo-auto/free, z-ai/glm-5:free, minimax/minimax-m2.1:free, google/gemma-4-26b-a4b-it:free. Free models share undisclosed allowance per account/IP, rotate; Auto Free may route to providers that log prompts.",
-    "url": "https://app.kilo.ai/profile",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "ModelScope API-Inference",
-    "category": "endpoint",
-    "badge": "2K/DAY",
-    "credit": "2K/DAY",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "2,000 calls/day total, max 200/day per model, dynamic concurrency; Magicube-metered (~0.5-2/call). Models: ZhipuAI/GLM-5.2, deepseek-ai/DeepSeek-V4-Pro, deepseek-ai/DeepSeek-V4.1-Flash, Qwen/Qwen3.5-397B-A17B. Requires binding a real-name-verified Alibaba Cloud (China) account; non-commercial, no SLA.",
-    "url": "https://modelscope.cn/my/myaccesstoken",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Muse Free",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "2,000 code completions/month and 50 chat requests/month (incl. Copilot Edits); limited AI-credit allowance for chat/agent use. Models: Auto model selection only on Free (GitHub chooses the model). IDE/GitHub app only, no general API key; not eligible if you already have a Copilot Business/Enterprise seat; interactions may be used for training unless opted out.",
-    "url": "https://github.com/features/copilot/plans",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "NanoGPT",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Pay-as-you-go $0/month with one free model on website/app; API use billed from balance (top-up from $0.10 crypto / $1 card). Models: One free model (website/app only, model not named on pricing page), DeepSeek V4.1 Flash (paid), GLM 5.3 Flash (paid). The free model is web/app only - API access requires a funded balance, so this is not a free API key.",
-    "url": "https://nano-gpt.com/pricing",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "NVIDIA NIM (build.nvidia.com)",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Free prototyping on all catalog models; up to 40 RPM for most models; no per-token billing; personal limit shown in dashboard. Models: deepseek-ai/deepseek-v4-pro, moonshotai/kimi-k2.6, minimaxai/minimax-m2.7, openai/gpt-oss-120b. Account creation/verification required; free tier is for prototyping and rate-limited, production means partner endpoints or self-hosted NIM.",
-    "url": "https://build.nvidia.com",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "OpenCode Zen (OpenCode Console)",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: DeepSeek V4.1 Flash 1214 Free, Big Pickle, Muse Ember 1.1 Free, MiMo-V2.6-Flash Free. Free models require OpenCode client, generally limited-time, several may collect data to improve model.",
-    "url": "https://opencode.ai/console/models",
     "verified": "2026-12-26"
   },
   {
@@ -761,25 +618,69 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Pollinations",
-    "category": "endpoint",
-    "badge": "100/DAY",
-    "credit": "100/DAY",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "100 RPD; 1 concurrent text request, at least 45 seconds between requests per IP; ~4,000-token prompt / 1,500-token reply limits. Models: Nemotron 3.5 Lightning. Anonymous Classic API is best-effort, IP-limited, currently one text model.",
-    "url": "https://enter.pollinations.ai",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Puter.js AI",
+    "provider": "NVIDIA NIM (build.nvidia.com)",
     "category": "endpoint",
     "badge": "FREE",
     "credit": "FREE",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "Models: anthropic/claude-opus-5-5, openai/gpt-5.5, x-ai/grok-4.7, google/gemini-3.8-flash. Free to developer under user-pays model; each end user consumes own monthly allowance; OpenAI/Anthropic-compatible endpoints require paid Puter plan.",
-    "url": "https://developer.puter.com/tutorials/free-unlimited-ai-api/",
+    "summary": "Free prototyping on all catalog models; up to 40 RPM for most models; no per-token billing; personal limit shown in dashboard. Models: deepseek-ai/deepseek-v4-pro, moonshotai/kimi-k2.6, minimaxai/minimax-m2.7, openai/gpt-oss-120b. Account creation/verification required; free tier is for prototyping and rate-limited, production means partner endpoints or self-hosted NIM.",
+    "url": "https://build.nvidia.com",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Cloudflare Workers AI",
+    "category": "endpoint",
+    "badge": "10K/DAY",
+    "credit": "10K/DAY",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "10,000 Neurons/day total across models, resetting 00:00 UTC; text generation generally 300 RPM. Models: @cf/openai/gpt-oss-120b, @cf/qwen/qwen3.8-27b, @cf/google/gemma-4-26b-a4b-it, @cf/meta/llama-3.3-70b-instruct-fp8-fast. Daily Neuron pool is small for large models and some frontier models require Workers Paid or prepaid credits.",
+    "url": "https://dash.cloudflare.com",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Groq",
+    "category": "endpoint",
+    "badge": "100/DAY",
+    "credit": "100/DAY",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Chat models: 10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD per model; organization-level. Models: openai/gpt-oss-120b, qwen/qwen3.8-27b, openai/gpt-oss-20b. Free limits were sharply reduced in December 2026 and exact account limits may vary.",
+    "url": "https://console.groq.com/keys",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Z.AI (Zhipu GLM)",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "dynamic (free Flash models listed at $0; rate limits not published). Models: GLM-4.7-Flash, GLM-4.6V-Flash, GLM-4.5-Flash. Only the Flash models are free; flagship GLM-5.x models are paid.",
+    "url": "https://docs.z.ai/guides/overview/quick-start",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Kilo Code Gateway",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: kilo-auto/free, z-ai/glm-5:free, minimax/minimax-m2.1:free, google/gemma-4-26b-a4b-it:free. Free models share undisclosed allowance per account/IP, rotate; Auto Free may route to providers that log prompts.",
+    "url": "https://app.kilo.ai/profile",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "io.net Intelligence",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Standard $0/mo plan: free light daily access/credits refreshing daily (exact token allowance dynamic), 100 images or 3 videos/day. Models: deepseek-ai/DeepSeek-V4-Pro, zai-org/GLM-5.3, deepseek-ai/DeepSeek-R1-0528. Free daily allowance is unpublished/dynamic and pauses until refresh unless IO Credits are bought.",
+    "url": "https://io.net/intelligence",
     "verified": "2026-12-26"
   },
   {
@@ -805,14 +706,14 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Sourcegraph Cody Free",
+    "provider": "ModelScope API-Inference",
     "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
+    "badge": "2K/DAY",
+    "credit": "2K/DAY",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "$0, 1 user; reasonable-use autocomplete, 200 chat messages/prompts per month. Models: Claude Sonnet (chat), Gemini Flash, Mixtral. IDE/web app only, no API key; hobbyist/light usage positioning.",
-    "url": "https://sourcegraph.com/pricing",
+    "summary": "2,000 calls/day total, max 200/day per model, dynamic concurrency; Magicube-metered (~0.5-2/call). Models: ZhipuAI/GLM-5.2, deepseek-ai/DeepSeek-V4-Pro, deepseek-ai/DeepSeek-V4.1-Flash, Qwen/Qwen3.5-397B-A17B. Requires binding a real-name-verified Alibaba Cloud (China) account; non-commercial, no SLA.",
+    "url": "https://modelscope.cn/my/myaccesstoken",
     "verified": "2026-12-26"
   },
   {
@@ -827,127 +728,6 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Windsurf Free",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "$0: light agent quota (dynamic), limited model availability, unlimited inline edits and Tab completions; 2-week Pro trial for first-time users. Models: SWE-1.6 (limited on Free), Frontier models (limited quota). IDE only, no API key; free agent quota is small and unpublished.",
-    "url": "https://windsurf.com/pricing",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Z.AI (Zhipu GLM)",
-    "category": "endpoint",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "dynamic (free Flash models listed at $0; rate limits not published). Models: GLM-4.7-Flash, GLM-4.6V-Flash, GLM-4.5-Flash. Only the Flash models are free; flagship GLM-5.x models are paid.",
-    "url": "https://docs.z.ai/guides/overview/quick-start",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Vercel AI Gateway",
-    "category": "endpoint",
-    "badge": "$5/MO",
-    "credit": "$5/MO",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "$5 free credit every 30 days for a limited set of models, with rate limits; stops after first payment. Models: nvidia/nemotron-3.5-lightning-free, reflection/beam-contributor (free), google/gemini-3.8-flash (free-credit eligible set varies). Card verification required (not charged); premium models like Claude Opus are excluded from free credit and need purchased credit.",
-    "url": "https://vercel.com/ai-gateway",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Akash Network Console",
-    "category": "trial",
-    "badge": "$1",
-    "credit": "$1",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "$1 free trial credits on signup, no card; trial deployments auto-close after 24 hours, high-end GPUs excluded. Models: Self-hosted open models on rented GPUs (paid after trial). Trial is CPU/small-GPU only in practice; real GPU deployments need paid credits.",
-    "url": "https://akash.network/docs/developers/deployment/akash-console/getting-started/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Baidu Qianfan",
-    "category": "trial",
-    "badge": "17M TOK",
-    "credit": "17M TOK",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "1M free tokens on each of 17 preset models, valid 3 months, online inference only (not batch). Models: Qwen3-Coder-480B-A35B-Instruct, Qwen3-235B-A22B-Instruct-2507, DeepSeek-V3.1-250821, Kimi-K2-Instruct. Chinese console/docs and real-name verification; free models are older presets, not ERNIE 5.x flagships.",
-    "url": "https://console.bce.baidu.com/qianfan/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Baseten Model APIs",
-    "category": "trial",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "New workspaces receive starting credits (amount not published); per-model request/token rate limits; no perpetual free tier. Models: GLM 5.3, Kimi K3, DeepSeek (Model APIs catalog). Credit amount is undisclosed and one-time; when credits run out with no payment method, models are deactivated.",
-    "url": "https://docs.baseten.co/organization/billing",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Cohere",
-    "category": "trial",
-    "badge": "1K/MO",
-    "credit": "1K/MO",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "1,000 API calls/month; Chat 20 RPM per model; Rerank 10 RPM; Embed 2,000 inputs/min. Models: Command A+, Command A Reasoning, Command A, Command R+. Trial keys are for evaluation/prototyping only, not production or commercial use.",
-    "url": "https://dashboard.cohere.com/api-keys",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "CometAPI",
-    "category": "trial",
-    "badge": "$0.10",
-    "credit": "$0.10",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: GPT 6.3 Astra, Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium. Signup credit only $0.10, then prepaid pay-as-you-go reseller gateway.",
-    "url": "https://www.cometapi.com/quickstart/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Crusoe Cloud (Intelligence Foundry)",
-    "category": "trial",
-    "badge": "$5",
-    "credit": "$5",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "$5 complimentary credits for Serverless Inference and Serverless Fine-Tuning, no payment method needed for intro credits. Models: zai-org/GLM-5.4, deepseek-ai/DeepSeek-V4.1-Flash, zai-org/GLM-5.3-Flash. Only $5; provisioning GPU infrastructure requires a valid non-prepaid credit card.",
-    "url": "https://docs.crusoe.ai/create-an-account/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Fireworks AI",
-    "category": "trial",
-    "badge": "$1",
-    "credit": "$1",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "$1 starter credit; 10 RPM with no payment method/credits, adaptive per-model TPM. Models: accounts/fireworks/models/glm-5p3, accounts/fireworks/models/kimi-k3, accounts/fireworks/models/deepseek-v4p1-flash, accounts/fireworks/models/glm-5p3-flash. Account is suspended once the $1 credit is depleted until a payment method is added.",
-    "url": "https://app.fireworks.ai/settings/users/api-keys",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "IBM watsonx.ai",
-    "category": "trial",
-    "badge": "300K/MO",
-    "credit": "300K/MO",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Free Toolbox: up to 300,000 foundation-model tokens/month, 20 Compute Usage Hours/month. Models: mistral-large-2512, llama-4-maverick-17b-128e-instruct-fp8, gpt-oss-120b, llama-3-3-70b-instruct. Native watsonx API/project setup, not drop-in OpenAI-compatible.",
-    "url": "https://dataplatform.cloud.ibm.com/registration/stepone?context=wx",
-    "verified": "2026-12-26"
-  },
-  {
     "provider": "iFlytek Spark (Xingchen MaaS)",
     "category": "trial",
     "badge": "1B TOK",
@@ -956,17 +736,6 @@ export const FREE_OFFERS = [
     "cardRequired": false,
     "summary": "New users free 1B Spark-X2.6 tokens; promotion 2026-11-17 to 2026-12-31. Models: spark-x2.6. China MaaS platform; official page did not state post-claim validity or rate limit.",
     "url": "https://maas.xfyun.cn/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "SiliconFlow",
-    "category": "trial",
-    "badge": "$1",
-    "credit": "$1",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "L0 tier: 1,000 RPM, 40,000 TPM; free-model limits fixed but unpublished. Models: deepseek-ai/DeepSeek-V4-Pro, zai-org/GLM-5.1, moonshotai/Kimi-K2.6, deepseek-ai/DeepSeek-V4-Flash. International site gives only $1 starter credit; the $0 small models are on the China site and need real-name verification.",
-    "url": "https://cloud.siliconflow.com",
     "verified": "2026-12-26"
   },
   {
@@ -981,36 +750,124 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Volcengine Ark (Doubao)",
+    "provider": "DigitalOcean",
     "category": "trial",
-    "badge": "500K/MODEL",
-    "credit": "500K/MODEL",
+    "badge": "$200",
+    "credit": "$200",
     "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "500,000 free tokens per model; per-model RPM/TPM shown in console (dynamic). Models: doubao-seed-2.1-pro, doubao-seed-evolving, doubao-seed-2.1-turbo, doubao-seed-2.0-lite. Real-name verification and per-model activation required; Beijing-region endpoint only.",
-    "url": "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey",
+    "cardRequired": true,
+    "summary": "$200, 60-day free trial (offer valid Oct 21-Dec 31 per official landing page; extra $50 GPU Droplet credit on that offer). Models: Claude / GPT frontier models via Gradient AI Platform (pay-as-you-go), Llama via Gradient, DeepSeek via Gradient. Valid credit card required and the $200 offer is time-boxed to Dec 31; standard new-account credit was reported reduced to $5/90 days in July 2026, so claim via the offer page.",
+    "url": "https://try.digitalocean.com/migration-comparison/",
     "verified": "2026-12-26"
   },
   {
-    "provider": "WaveSpeedAI",
+    "provider": "Kiro (AWS IDE — Pro Trial)",
     "category": "trial",
-    "badge": "$1",
-    "credit": "$1",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "5 RPM per model (Bronze/new accounts); 2 concurrent tasks. Models: GPT-6 Astra, Claude Fable 5.2, Claude Opus 5.5, Gemini 4 Carbon. Only eligible new accounts get $1 trial credit; some premium models may not be available on trial credit.",
-    "url": "https://wavespeed.ai/accesskey",
+    "badge": "1 MO",
+    "credit": "$20/mo free 1st mo",
+    "duration": "1 month + 500 bonus cr",
+    "cardRequired": true,
+    "summary": "AWS spec-driven agentic IDE. First upgrade from Free to Pro ($20/mo, 1,000 credits) is free for the rest of the calendar month plus 500 bonus trial credits valid 12 months.",
+    "url": "https://kiro.dev/pricing/",
     "verified": "2026-12-26"
   },
   {
-    "provider": "Zed AI (Free + Pro Trial)",
+    "provider": "AWS Quick (Plus Trial)",
+    "category": "trial",
+    "badge": "1 Month Trial",
+    "credit": "1 month",
+    "duration": "1 month",
+    "cardRequired": false,
+    "summary": "Full 1-month Plus trial giving ~10x higher usage and storage limits across chat, research, flows, and desktop files (includes 10 agent hours).",
+    "url": "https://aws.amazon.com/quick/",
+    "verified": "2026-12-25"
+  },
+  {
+    "provider": "Nebius Token Factory",
+    "category": "cloud-credit",
+    "badge": "$25",
+    "credit": "$25",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: Kimi-K3.1-Pro, GLM-5.4, Kimi-K3, GLM-5.3. $25 credit via free Builder Program registration, expires 90 days, no production/commercial use of programme credits.",
+    "url": "https://dev.nebius.com/builders",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Crusoe Cloud (Intelligence Foundry)",
     "category": "trial",
     "badge": "$5",
     "credit": "$5",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "14-day Pro trial with $5 GPT-6 Luna usage and unlimited edit predictions, no card; Free plan: 2,000 accepted edit predictions, BYOK. Models: GPT-6 Luna (trial), BYOK Claude/GPT/Gemini on Free. Trial hosted model is GPT-6 Luna only; after trial, hosted AI is paid (BYOK still free).",
-    "url": "https://zed.dev/pricing",
+    "summary": "$5 complimentary credits for Serverless Inference and Serverless Fine-Tuning, no payment method needed for intro credits. Models: zai-org/GLM-5.4, deepseek-ai/DeepSeek-V4.1-Flash, zai-org/GLM-5.3-Flash. Only $5; provisioning GPU infrastructure requires a valid non-prepaid credit card.",
+    "url": "https://docs.crusoe.ai/create-an-account/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Sarvam AI",
+    "category": "cloud-credit",
+    "badge": "INR100",
+    "credit": "INR100",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "INR 100 free credits on signup, never expire; language models 50 req/min, sarvam-105b 60 req/min. Models: sarvam-105b, glm5.3, deepseekv4.1-flash-1214, qwen38-27b. Verified user required; one-time credit only, no monthly renewal; prices exclude GST.",
+    "url": "https://indus.sarvam.ai/key-management",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Cohere",
+    "category": "trial",
+    "badge": "1K/MO",
+    "credit": "1K/MO",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "1,000 API calls/month; Chat 20 RPM per model; Rerank 10 RPM; Embed 2,000 inputs/min. Models: Command A+, Command A Reasoning, Command A, Command R+. Trial keys are for evaluation/prototyping only, not production or commercial use.",
+    "url": "https://dashboard.cohere.com/api-keys",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Baidu Qianfan",
+    "category": "trial",
+    "badge": "17M TOK",
+    "credit": "17M TOK",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "1M free tokens on each of 17 preset models, valid 3 months, online inference only (not batch). Models: Qwen3-Coder-480B-A35B-Instruct, Qwen3-235B-A22B-Instruct-2507, DeepSeek-V3.1-250821, Kimi-K2-Instruct. Chinese console/docs and real-name verification; free models are older presets, not ERNIE 5.x flagships.",
+    "url": "https://console.bce.baidu.com/qianfan/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Fireworks AI",
+    "category": "trial",
+    "badge": "$1",
+    "credit": "$1",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "$1 starter credit; 10 RPM with no payment method/credits, adaptive per-model TPM. Models: accounts/fireworks/models/glm-5p3, accounts/fireworks/models/kimi-k3, accounts/fireworks/models/deepseek-v4p1-flash, accounts/fireworks/models/glm-5p3-flash. Account is suspended once the $1 credit is depleted until a payment method is added.",
+    "url": "https://app.fireworks.ai/settings/users/api-keys",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Baseten Model APIs",
+    "category": "trial",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "New workspaces receive starting credits (amount not published); per-model request/token rate limits; no perpetual free tier. Models: GLM 5.3, Kimi K3, DeepSeek (Model APIs catalog). Credit amount is undisclosed and one-time; when credits run out with no payment method, models are deactivated.",
+    "url": "https://docs.baseten.co/organization/billing",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "SiliconFlow",
+    "category": "trial",
+    "badge": "$1",
+    "credit": "$1",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "L0 tier: 1,000 RPM, 40,000 TPM; free-model limits fixed but unpublished. Models: deepseek-ai/DeepSeek-V4-Pro, zai-org/GLM-5.1, moonshotai/Kimi-K2.6, deepseek-ai/DeepSeek-V4-Flash. International site gives only $1 starter credit; the $0 small models are on the China site and need real-name verification.",
+    "url": "https://cloud.siliconflow.com",
     "verified": "2026-12-26"
   },
   {
@@ -1036,36 +893,14 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "DigitalOcean",
+    "provider": "Scaleway Generative APIs",
     "category": "trial",
-    "badge": "$200",
-    "credit": "$200",
+    "badge": "1M TOK",
+    "credit": "1M TOK",
     "duration": "2026-12-26",
     "cardRequired": true,
-    "summary": "$200, 60-day free trial (offer valid Oct 21-Dec 31 per official landing page; extra $50 GPU Droplet credit on that offer). Models: Claude / GPT frontier models via Gradient AI Platform (pay-as-you-go), Llama via Gradient, DeepSeek via Gradient. Valid credit card required and the $200 offer is time-boxed to Dec 31; standard new-account credit was reported reduced to $5/90 days in July 2026, so claim via the offer page.",
-    "url": "https://try.digitalocean.com/migration-comparison/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Infomaniak AI Services",
-    "category": "trial",
-    "badge": "1M CR",
-    "credit": "1M CR",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "1,000,000 free credits for 1 month; 1 credit per LLM token; one product per Organization. Models: Qwen/Qwen3.5-397B-A17B-FP8, moonshotai/Kimi-K2.6, zai-org/GLM-5.3-Flash. Credit card required to start API; one-month trial then billed monthly.",
-    "url": "https://www.infomaniak.com/fr/hebergement/ai-tools",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Novita AI",
-    "category": "trial",
-    "badge": "$1",
-    "credit": "$1",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "$1 new-user model API voucher; RPM varies by verification level/account status (dynamic). Models: zai-org/glm-5.4, deepseek/deepseek-v4.1-flash-1214, stepfun/step-5, qwen/qwen4-35b-a3b. Only a $1 voucher (card verification reported); manual top-ups must exceed $10 after that.",
-    "url": "https://novita.ai/models/model-detail/zai-org-glm-5.4",
+    "summary": "1,000,000 free tokens + 60 min audio transcription one-time; hosted Paris. Models: glm-5.3, qwen3.5-397b-a17b, mistral-medium-3.5-128b, deepseek-v4.1-flash-1214. Valid credit card required (EUR1 authorization, no virtual/prepaid); free tier does not renew.",
+    "url": "https://www.scaleway.com/en/generative-apis-signup/",
     "verified": "2026-12-26"
   },
   {
@@ -1080,17 +915,6 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Scaleway Generative APIs",
-    "category": "trial",
-    "badge": "1M TOK",
-    "credit": "1M TOK",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "1,000,000 free tokens + 60 min audio transcription one-time; hosted Paris. Models: glm-5.3, qwen3.5-397b-a17b, mistral-medium-3.5-128b, deepseek-v4.1-flash-1214. Valid credit card required (EUR1 authorization, no virtual/prepaid); free tier does not renew.",
-    "url": "https://www.scaleway.com/en/generative-apis-signup/",
-    "verified": "2026-12-26"
-  },
-  {
     "provider": "Snowflake Cortex AI",
     "category": "trial",
     "badge": "$400/30D",
@@ -1099,105 +923,6 @@ export const FREE_OFFERS = [
     "cardRequired": true,
     "summary": "$400 free credits for 30 days; Cortex RPM/TPM dynamic. Models: claude-sonnet-4-5, mistral-large2, llama3.3-70b, openai-gpt-5-mini. Cortex disabled on self-service trials until credit card added; overage bills to card.",
     "url": "https://signup.snowflake.com",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Baichuan Open Platform",
-    "category": "cloud-credit",
-    "badge": "CNY80",
-    "credit": "CNY80",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "CNY 80 gift credit for new registrations, valid 3 months. Models: Baichuan4-Turbo, Baichuan4-Air, Baichuan-M3-Plus. CNY prepaid platform; most models 32k context; search billed separately.",
-    "url": "https://platform.baichuan-ai.com/prices",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "DeepInfra DeepStart",
-    "category": "cloud-credit",
-    "badge": "50B TOK",
-    "credit": "50B TOK",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: anthropic/claude-fable-5, anthropic/claude-opus-5-5, moonshotai/Kimi-K3.1-Pro, deepseek-ai/DeepSeek-V4.1-Flash-1214. No general free tier; ~50B tokens (~$1,000, 1 year) require approval for eligible early-stage startup.",
-    "url": "https://deepinfra.com/deepstart",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Nebius Token Factory",
-    "category": "cloud-credit",
-    "badge": "$25",
-    "credit": "$25",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Models: Kimi-K3.1-Pro, GLM-5.4, Kimi-K3, GLM-5.3. $25 credit via free Builder Program registration, expires 90 days, no production/commercial use of programme credits.",
-    "url": "https://dev.nebius.com/builders",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "NVIDIA Inception",
-    "category": "cloud-credit",
-    "badge": "FREE",
-    "credit": "FREE",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "Free program; free cloud credits from NVIDIA and partners (amount dynamic/partner-dependent), preferred pricing, free DLI courses. Models: DeepSeek / Kimi / MiniMax via NVIDIA NIM APIs, NVIDIA Nemotron models. Must be officially incorporated with at least one developer and a working website; credit amounts are not published.",
-    "url": "https://www.nvidia.com/en-us/startups",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Sarvam AI",
-    "category": "cloud-credit",
-    "badge": "INR100",
-    "credit": "INR100",
-    "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "INR 100 free credits on signup, never expire; language models 50 req/min, sarvam-105b 60 req/min. Models: sarvam-105b, glm5.3, deepseekv4.1-flash-1214, qwen38-27b. Verified user required; one-time credit only, no monthly renewal; prices exclude GST.",
-    "url": "https://indus.sarvam.ai/key-management",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Amazon Web Services",
-    "category": "cloud-credit",
-    "badge": "$200",
-    "credit": "$200",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "$100 at signup + up to $100 more for exploring services; Free plan up to 6 months. Models: Claude models via Amazon Bedrock, Amazon Nova via Bedrock, Llama via Bedrock. New customers only; $1 card verification hold; Free plan account closes after 6 months or when credits run out.",
-    "url": "https://aws.amazon.com/free/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "AWS Activate",
-    "category": "cloud-credit",
-    "badge": "$200K",
-    "credit": "$200K",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "Founders (self-funded) start $1,000, select up to $5,000; Portfolio up to $200,000 with Activate Provider Org ID; credits expire 1-2 years. Models: Claude models via Amazon Bedrock, Amazon Nova via Bedrock, Llama via Bedrock. Pre-Series B, founded within 10 years, paid-tier AWS account required; big tier needs VC/accelerator Org ID.",
-    "url": "https://aws.amazon.com/startups/credits/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Cloudflare for Startups",
-    "category": "cloud-credit",
-    "badge": "$250K",
-    "credit": "$250K",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "Tiers $5,000 bootstrapped / $25,000 / $100,000 seed / $250,000 tier-1; valid 1 year; Workers AI capped at $50,000 of credits. Models: @cf/openai/gpt-oss-120b, @cf/qwen/qwen3.8-27b, @cf/zai-org/glm-4.7-flash. Valid credit card required; higher tiers need funding and approved VC/accelerator affiliation.",
-    "url": "https://www.cloudflare.com/startups/",
-    "verified": "2026-12-26"
-  },
-  {
-    "provider": "Exoscale On-Demand Inference",
-    "category": "cloud-credit",
-    "badge": "EUR20",
-    "credit": "EUR20",
-    "duration": "2026-12-26",
-    "cardRequired": true,
-    "summary": "20 EUR/CHF one-time trial credit; Public Preview Vienna; chat 60 RPM / 1,000,000 TPM per org per model. Models: Qwen4-35B-A3B, Qwen3.8-27B, Qwen3-Embedding-8B. Card in post-paid mode required (EUR20 pre-auth, overage charged); preview, no SLA.",
-    "url": "https://portal.exoscale.com/register/",
     "verified": "2026-12-26"
   },
   {
@@ -1212,6 +937,160 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
+    "provider": "Microsoft Azure",
+    "category": "cloud-credit",
+    "badge": "$200",
+    "credit": "$200",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "$200 credit within 30 days; free monthly amounts of popular services for 12 months; 65+ always-free services. Models: GPT models via Azure OpenAI, Claude models via Azure AI Foundry, Llama / Mistral via Azure AI Foundry. New customers only, one free account per customer; phone + non-prepaid card required; credit excludes Marketplace offers.",
+    "url": "https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Amazon Web Services",
+    "category": "cloud-credit",
+    "badge": "$200",
+    "credit": "$200",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "$100 at signup + up to $100 more for exploring services; Free plan up to 6 months. Models: Claude models via Amazon Bedrock, Amazon Nova via Bedrock, Llama via Bedrock. New customers only; $1 card verification hold; Free plan account closes after 6 months or when credits run out.",
+    "url": "https://aws.amazon.com/free/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Oracle Cloud (OCI)",
+    "category": "cloud-credit",
+    "badge": "$300",
+    "credit": "$300",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "US$300 credit for 30 days plus Always Free services (incl. Arm/AMD VMs, 200GB block storage). Models: Cohere Command via OCI Generative AI, Meta Llama via OCI Generative AI, xAI Grok via OCI Generative AI. Most users need mobile phone + credit card to create the account; one Free Tier account per person; paid trial resources reclaimed after 30 days unless upgraded.",
+    "url": "https://www.oracle.com/in/cloud/free/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Claude for Open Source (Anthropic)",
+    "category": "oss-grant",
+    "badge": "6 MO",
+    "credit": "6 MO",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "6 months complimentary Claude Ultra; capped at 10,000 approved recipients. Models: Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.1. OSS maintainers/contributors only (e.g. 500+ dependent repos, 100+ dependent packages, 200k+ monthly downloads, or 100+ merged PRs in 12 months); application and approval required.",
+    "url": "https://claude.com/contact-sales/claude-for-oss",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Codex for Open Source (OpenAI)",
+    "category": "oss-grant",
+    "badge": "6 MO",
+    "credit": "6 MO",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "6 months ChatGPT Pro with Codex for selected maintainers; Codex Open Source Fund grants up to $25,000 in API credits per project ($1M initiative). Models: GPT-5.6 (Codex), GPT-5.3-Codex. Selected OSS maintainers only, rolling review with no guaranteed decision; API credits are grant-based, not automatic.",
+    "url": "https://openai.com/form/codex-open-source-fund/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Akash Network Console",
+    "category": "trial",
+    "badge": "$1",
+    "credit": "$1",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "$1 free trial credits on signup, no card; trial deployments auto-close after 24 hours, high-end GPUs excluded. Models: Self-hosted open models on rented GPUs (paid after trial). Trial is CPU/small-GPU only in practice; real GPU deployments need paid credits.",
+    "url": "https://akash.network/docs/developers/deployment/akash-console/getting-started/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "AWS Activate",
+    "category": "cloud-credit",
+    "badge": "$200K",
+    "credit": "$200K",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "Founders (self-funded) start $1,000, select up to $5,000; Portfolio up to $200,000 with Activate Provider Org ID; credits expire 1-2 years. Models: Claude models via Amazon Bedrock, Amazon Nova via Bedrock, Llama via Bedrock. Pre-Series B, founded within 10 years, paid-tier AWS account required; big tier needs VC/accelerator Org ID.",
+    "url": "https://aws.amazon.com/startups/credits/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Baichuan Open Platform",
+    "category": "cloud-credit",
+    "badge": "CNY80",
+    "credit": "CNY80",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "CNY 80 gift credit for new registrations, valid 3 months. Models: Baichuan4-Turbo, Baichuan4-Air, Baichuan-M3-Plus. CNY prepaid platform; most models 32k context; search billed separately.",
+    "url": "https://platform.baichuan-ai.com/prices",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Cloudflare for Startups",
+    "category": "cloud-credit",
+    "badge": "$250K",
+    "credit": "$250K",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "Tiers $5,000 bootstrapped / $25,000 / $100,000 seed / $250,000 tier-1; valid 1 year; Workers AI capped at $50,000 of credits. Models: @cf/openai/gpt-oss-120b, @cf/qwen/qwen3.8-27b, @cf/zai-org/glm-4.7-flash. Valid credit card required; higher tiers need funding and approved VC/accelerator affiliation.",
+    "url": "https://www.cloudflare.com/startups/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "CometAPI",
+    "category": "trial",
+    "badge": "$0.10",
+    "credit": "$0.10",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: GPT 6.3 Astra, Claude Opus 5.6, Claude Sonnet 5.6, Gemini Helium. Signup credit only $0.10, then prepaid pay-as-you-go reseller gateway.",
+    "url": "https://www.cometapi.com/quickstart/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Databricks Free Edition",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: databricks-gpt-oss-120b, databricks-meta-llama-3-3-70b-instruct, databricks-gemma-3-12b. Non-commercial only, unpublished daily quota can shut compute down, Databricks may train on your data.",
+    "url": "https://www.databricks.com/learn/free-edition",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "DeepInfra DeepStart",
+    "category": "cloud-credit",
+    "badge": "50B TOK",
+    "credit": "50B TOK",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: anthropic/claude-fable-5, anthropic/claude-opus-5-5, moonshotai/Kimi-K3.1-Pro, deepseek-ai/DeepSeek-V4.1-Flash-1214. No general free tier; ~50B tokens (~$1,000, 1 year) require approval for eligible early-stage startup.",
+    "url": "https://deepinfra.com/deepstart",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Exoscale On-Demand Inference",
+    "category": "cloud-credit",
+    "badge": "EUR20",
+    "credit": "EUR20",
+    "duration": "2026-12-26",
+    "cardRequired": true,
+    "summary": "20 EUR/CHF one-time trial credit; Public Preview Vienna; chat 60 RPM / 1,000,000 TPM per org per model. Models: Qwen4-35B-A3B, Qwen3.8-27B, Qwen3-Embedding-8B. Card in post-paid mode required (EUR20 pre-auth, overage charged); preview, no SLA.",
+    "url": "https://portal.exoscale.com/register/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Gitee AI (MoArk)",
+    "category": "endpoint",
+    "badge": "100/DAY",
+    "credit": "100/DAY",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "100 free model calls/day/account on free trial access token; then paid resource pack required. Models: DeepSeek-R1, DeepSeek, Qwen. Gitee account login required.",
+    "url": "https://moark.ai/docs/getting-started",
+    "verified": "2026-12-26"
+  },
+  {
     "provider": "Google for Startups Cloud Program",
     "category": "cloud-credit",
     "badge": "$350K",
@@ -1223,14 +1102,36 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Microsoft Azure",
-    "category": "cloud-credit",
-    "badge": "$200",
-    "credit": "$200",
+    "provider": "IBM watsonx.ai",
+    "category": "trial",
+    "badge": "300K/MO",
+    "credit": "300K/MO",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Free Toolbox: up to 300,000 foundation-model tokens/month, 20 Compute Usage Hours/month. Models: mistral-large-2512, llama-4-maverick-17b-128e-instruct-fp8, gpt-oss-120b, llama-3-3-70b-instruct. Native watsonx API/project setup, not drop-in OpenAI-compatible.",
+    "url": "https://dataplatform.cloud.ibm.com/registration/stepone?context=wx",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Infomaniak AI Services",
+    "category": "trial",
+    "badge": "1M CR",
+    "credit": "1M CR",
     "duration": "2026-12-26",
     "cardRequired": true,
-    "summary": "$200 credit within 30 days; free monthly amounts of popular services for 12 months; 65+ always-free services. Models: GPT models via Azure OpenAI, Claude models via Azure AI Foundry, Llama / Mistral via Azure AI Foundry. New customers only, one free account per customer; phone + non-prepaid card required; credit excludes Marketplace offers.",
-    "url": "https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account",
+    "summary": "1,000,000 free credits for 1 month; 1 credit per LLM token; one product per Organization. Models: Qwen/Qwen3.5-397B-A17B-FP8, moonshotai/Kimi-K2.6, zai-org/GLM-5.3-Flash. Credit card required to start API; one-month trial then billed monthly.",
+    "url": "https://www.infomaniak.com/fr/hebergement/ai-tools",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "JetBrains AI Free",
+    "category": "endpoint",
+    "badge": "$3/MO",
+    "credit": "$3/MO",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "3 AI credits per 30 days (1 credit = $1 of model usage), unlimited AI code completion; 30-day AI Pro trial on first activation. Models: Claude models via JetBrains AI, GPT models via JetBrains AI, Gemini models via JetBrains AI. Only in commercial JetBrains IDEs; IDE only, no API key.",
+    "url": "https://www.jetbrains.com/store/ai/",
     "verified": "2026-12-26"
   },
   {
@@ -1256,14 +1157,91 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Oracle Cloud (OCI)",
-    "category": "cloud-credit",
-    "badge": "$300",
-    "credit": "$300",
+    "provider": "Muse Free",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "2,000 code completions/month and 50 chat requests/month (incl. Copilot Edits); limited AI-credit allowance for chat/agent use. Models: Auto model selection only on Free (GitHub chooses the model). IDE/GitHub app only, no general API key; not eligible if you already have a Copilot Business/Enterprise seat; interactions may be used for training unless opted out.",
+    "url": "https://github.com/features/copilot/plans",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "NanoGPT",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Pay-as-you-go $0/month with one free model on website/app; API use billed from balance (top-up from $0.10 crypto / $1 card). Models: One free model (website/app only, model not named on pricing page), DeepSeek V4.1 Flash (paid), GLM 5.3 Flash (paid). The free model is web/app only - API access requires a funded balance, so this is not a free API key.",
+    "url": "https://nano-gpt.com/pricing",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Novita AI",
+    "category": "trial",
+    "badge": "$1",
+    "credit": "$1",
     "duration": "2026-12-26",
     "cardRequired": true,
-    "summary": "US$300 credit for 30 days plus Always Free services (incl. Arm/AMD VMs, 200GB block storage). Models: Cohere Command via OCI Generative AI, Meta Llama via OCI Generative AI, xAI Grok via OCI Generative AI. Most users need mobile phone + credit card to create the account; one Free Tier account per person; paid trial resources reclaimed after 30 days unless upgraded.",
-    "url": "https://www.oracle.com/in/cloud/free/",
+    "summary": "$1 new-user model API voucher; RPM varies by verification level/account status (dynamic). Models: zai-org/glm-5.4, deepseek/deepseek-v4.1-flash-1214, stepfun/step-5, qwen/qwen4-35b-a3b. Only a $1 voucher (card verification reported); manual top-ups must exceed $10 after that.",
+    "url": "https://novita.ai/models/model-detail/zai-org-glm-5.4",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "NVIDIA Inception",
+    "category": "cloud-credit",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Free program; free cloud credits from NVIDIA and partners (amount dynamic/partner-dependent), preferred pricing, free DLI courses. Models: DeepSeek / Kimi / MiniMax via NVIDIA NIM APIs, NVIDIA Nemotron models. Must be officially incorporated with at least one developer and a working website; credit amounts are not published.",
+    "url": "https://www.nvidia.com/en-us/startups",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "OpenCode Zen (OpenCode Console)",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: DeepSeek V4.1 Flash 1214 Free, Big Pickle, Muse Ember 1.1 Free, MiMo-V2.6-Flash Free. Free models require OpenCode client, generally limited-time, several may collect data to improve model.",
+    "url": "https://opencode.ai/console/models",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Pollinations",
+    "category": "endpoint",
+    "badge": "100/DAY",
+    "credit": "100/DAY",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "100 RPD; 1 concurrent text request, at least 45 seconds between requests per IP; ~4,000-token prompt / 1,500-token reply limits. Models: Nemotron 3.5 Lightning. Anonymous Classic API is best-effort, IP-limited, currently one text model.",
+    "url": "https://enter.pollinations.ai",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Puter.js AI",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "Models: anthropic/claude-opus-5-5, openai/gpt-5.5, x-ai/grok-4.7, google/gemini-3.8-flash. Free to developer under user-pays model; each end user consumes own monthly allowance; OpenAI/Anthropic-compatible endpoints require paid Puter plan.",
+    "url": "https://developer.puter.com/tutorials/free-unlimited-ai-api/",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Sourcegraph Cody Free",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "$0, 1 user; reasonable-use autocomplete, 200 chat messages/prompts per month. Models: Claude Sonnet (chat), Gemini Flash, Mixtral. IDE/web app only, no API key; hobbyist/light usage positioning.",
+    "url": "https://sourcegraph.com/pricing",
     "verified": "2026-12-26"
   },
   {
@@ -1278,25 +1256,58 @@ export const FREE_OFFERS = [
     "verified": "2026-12-26"
   },
   {
-    "provider": "Claude for Open Source (Anthropic)",
-    "category": "oss-grant",
-    "badge": "6 MO",
-    "credit": "6 MO",
+    "provider": "Vercel AI Gateway",
+    "category": "endpoint",
+    "badge": "$5/MO",
+    "credit": "$5/MO",
     "duration": "2026-12-26",
-    "cardRequired": false,
-    "summary": "6 months complimentary Claude Ultra; capped at 10,000 approved recipients. Models: Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.1. OSS maintainers/contributors only (e.g. 500+ dependent repos, 100+ dependent packages, 200k+ monthly downloads, or 100+ merged PRs in 12 months); application and approval required.",
-    "url": "https://claude.com/contact-sales/claude-for-oss",
+    "cardRequired": true,
+    "summary": "$5 free credit every 30 days for a limited set of models, with rate limits; stops after first payment. Models: nvidia/nemotron-3.5-lightning-free, reflection/beam-contributor (free), google/gemini-3.8-flash (free-credit eligible set varies). Card verification required (not charged); premium models like Claude Opus are excluded from free credit and need purchased credit.",
+    "url": "https://vercel.com/ai-gateway",
     "verified": "2026-12-26"
   },
   {
-    "provider": "Codex for Open Source (OpenAI)",
-    "category": "oss-grant",
-    "badge": "6 MO",
-    "credit": "6 MO",
+    "provider": "Volcengine Ark (Doubao)",
+    "category": "trial",
+    "badge": "500K/MODEL",
+    "credit": "500K/MODEL",
     "duration": "2026-12-26",
     "cardRequired": false,
-    "summary": "6 months ChatGPT Pro with Codex for selected maintainers; Codex Open Source Fund grants up to $25,000 in API credits per project ($1M initiative). Models: GPT-5.6 (Codex), GPT-5.3-Codex. Selected OSS maintainers only, rolling review with no guaranteed decision; API credits are grant-based, not automatic.",
-    "url": "https://openai.com/form/codex-open-source-fund/",
+    "summary": "500,000 free tokens per model; per-model RPM/TPM shown in console (dynamic). Models: doubao-seed-2.1-pro, doubao-seed-evolving, doubao-seed-2.1-turbo, doubao-seed-2.0-lite. Real-name verification and per-model activation required; Beijing-region endpoint only.",
+    "url": "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "WaveSpeedAI",
+    "category": "trial",
+    "badge": "$1",
+    "credit": "$1",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "5 RPM per model (Bronze/new accounts); 2 concurrent tasks. Models: GPT-6 Astra, Claude Fable 5.2, Claude Opus 5.5, Gemini 4 Carbon. Only eligible new accounts get $1 trial credit; some premium models may not be available on trial credit.",
+    "url": "https://wavespeed.ai/accesskey",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Windsurf Free",
+    "category": "endpoint",
+    "badge": "FREE",
+    "credit": "FREE",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "$0: light agent quota (dynamic), limited model availability, unlimited inline edits and Tab completions; 2-week Pro trial for first-time users. Models: SWE-1.6 (limited on Free), Frontier models (limited quota). IDE only, no API key; free agent quota is small and unpublished.",
+    "url": "https://windsurf.com/pricing",
+    "verified": "2026-12-26"
+  },
+  {
+    "provider": "Zed AI (Free + Pro Trial)",
+    "category": "trial",
+    "badge": "$5",
+    "credit": "$5",
+    "duration": "2026-12-26",
+    "cardRequired": false,
+    "summary": "14-day Pro trial with $5 GPT-6 Luna usage and unlimited edit predictions, no card; Free plan: 2,000 accepted edit predictions, BYOK. Models: GPT-6 Luna (trial), BYOK Claude/GPT/Gemini on Free. Trial hosted model is GPT-6 Luna only; after trial, hosted AI is paid (BYOK still free).",
+    "url": "https://zed.dev/pricing",
     "verified": "2026-12-26"
   }
 ];

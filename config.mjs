@@ -147,6 +147,11 @@ export function validateConfig(raw) {
     throw new Error(`timeout must be an integer between ${MIN_TIMEOUT} and ${MAX_TIMEOUT}.`);
   }
 
+  const hedgeAfterMs = raw.hedgeAfterMs === undefined ? 0 : raw.hedgeAfterMs;
+  if (!Number.isInteger(hedgeAfterMs) || hedgeAfterMs < 0 || hedgeAfterMs > MAX_TIMEOUT) {
+    throw new Error(`hedgeAfterMs must be an integer between 0 and ${MAX_TIMEOUT}.`);
+  }
+
   const host = raw.host === undefined ? DEFAULT_HOST : (typeof raw.host === 'string' ? raw.host.trim() : '');
   if (!host) {
     throw new Error('host must be a non-empty string.');
@@ -200,7 +205,7 @@ export function validateConfig(raw) {
     }
   }
 
-  return { models, aliases, strategy, timeout, host, port, customProviders };
+  return { models, aliases, strategy, timeout, hedgeAfterMs, host, port, customProviders };
 }
 
 export function resolveConfigPath({ explicit, cwd = process.cwd(), env = process.env } = {}) {
@@ -284,6 +289,7 @@ export function buildInitConfig({
     aliases: seedAliases,
     strategy,
     timeout: DEFAULT_TIMEOUT,
+    hedgeAfterMs: 0,
     host,
     port,
     customProviders: {},

@@ -211,90 +211,174 @@ function sortByStrategy(plan, strategy, store) {
   });
 }
 
-function extractImmediateStreamError(text) {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-
-  const payloads = [];
-  let sawDone = false;
-  const lines = trimmed.split(/\r?\n/);
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line.startsWith('data:')) continue;
-    const data = line.slice(5).trim();
-    if (!data) continue;
-    if (data === '[DONE]') {
-      sawDone = true;
-      continue;
+// Classify only complete SSE events, not transport chunks. A role-only or
+// terminal event is still a valid chunk; comments, usage-only and malformed
+// data cannot win a hedge. A refusal is a valid terminal answer, not a retry.
+function classifyStreamData(data, wire) {
+  if (data === '[DONE]') return { empty: true };
+  let obj;
+  try { obj = JSON.parse(data); } catch { return null; }
+  if (!obj || typeof obj !== 'object') return null;
+  const choice = obj.choices?.[0];
+  const error = obj.error || choice?.error || (choice?.finish_reason === 'error' ? {} : null);
+  if (error) return { error };
+  if (wire === 'gemini') {
+    if (Array.isArray(obj.candidates) && obj.candidates.some((c) =>
+      c?.content?.parts?.length > 0 || typeof c?.finishReason === 'string')) {
+      const token = obj.candidates.some((c) => c?.content?.parts?.some((p) =>
+        (typeof p?.text === 'string' && p.text.length > 0) || p?.functionCall));
+      return { valid: true, token };
     }
-    try {
-      payloads.push(JSON.parse(data));
-    } catch {
-      // Partial chunk: do not fail over on incomplete JSON.
-    }
+    if (obj.promptFeedback?.blockReason) return { valid: true };
+  } else if (Array.isArray(obj.choices) && obj.choices.some((c) =>
+    (c?.delta && typeof c.delta === 'object' && !Array.isArray(c.delta)) || typeof c?.finish_reason === 'string')) {
+    const token = obj.choices.some((c) => {
+      const delta = c?.delta;
+      return [delta?.content, delta?.refusal, delta?.reasoning_content].some((v) =>
+        typeof v === 'string' && v.length > 0) || delta?.tool_calls?.length > 0 || !!delta?.function_call;
+    });
+    return { valid: true, token };
   }
-
-  if (payloads.length === 0 && !sawDone && trimmed.startsWith('{')) {
-    try {
-      payloads.push(JSON.parse(trimmed));
-    } catch {
-      return null;
-    }
-  }
-
-  if (payloads.length === 0) {
-    return sawDone ? { empty: true } : null;
-  }
-
-  let foundError = null;
-  for (const obj of payloads) {
-    if (!obj || typeof obj !== 'object') continue;
-    const choice = obj.choices?.[0];
-    if (choice?.delta?.content || choice?.delta?.tool_calls?.length > 0) return null;
-    if (obj.candidates?.[0]?.content?.parts?.length > 0) return null;
-    if (!foundError) {
-      const err = obj.error || choice?.error || (choice?.finish_reason === 'error' ? {} : null);
-      if (err) foundError = err;
-    }
-  }
-  return foundError ? { error: foundError } : null;
+  return null;
 }
 
-function prependChunk(firstValue, reader) {
-  let sentFirst = false;
-  let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    try {
-      reader.releaseLock();
-    } catch {
-      // Already released.
+// Parse incrementally across transport boundaries, including split UTF-8
+// and CRLF. Observe the first token independently of role/finish-only frames.
+function streamProbe(wire, onToken) {
+  const decoder = new TextDecoder();
+  let pending = '';
+  let data = [];
+  let skipLF = false;
+  let sawToken = false;
+  const inspect = (result) => {
+    if (result?.token && !sawToken) {
+      sawToken = true;
+      onToken();
     }
+    return result;
+  };
+  return (value) => {
+    let decoded = decoder.decode(value, { stream: true });
+    if (skipLF && decoded.length) {
+      if (decoded.startsWith('\n')) decoded = decoded.slice(1);
+      skipLF = false;
+    }
+    pending += decoded;
+    // A few providers return an ordinary JSON error even for streaming.
+    if (pending.trimStart().startsWith('{')) {
+      const parsed = classifyStreamData(pending.trim(), wire);
+      if (parsed?.error) return parsed;
+    }
+    let first = null;
+    for (;;) {
+      const end = pending.search(/[\r\n]/);
+      if (end === -1) return first;
+      const cr = pending[end] === '\r';
+      const skip = cr && pending[end + 1] === '\n' ? 2 : 1;
+      skipLF = cr && end === pending.length - 1;
+      const line = pending.slice(0, end);
+      pending = pending.slice(end + skip);
+      if (line === '') {
+        const result = data.length ? classifyStreamData(data.join('\n'), wire) : null;
+        data = [];
+        if (result) {
+          first ??= result;
+          // Once a terminating/error event precedes any valid answer,
+          // a later chunk cannot turn that arm into a winner.
+          if (first.empty || first.error) return first;
+          inspect(result);
+        }
+      } else if (line === 'data' || line.startsWith('data:')) {
+        data.push(line.slice(5).replace(/^ /, ''));
+      }
+    }
+  };
+}
+
+function cancelReader(reader, reason) {
+  if (!reader) return;
+  // cancel() resolves any pending read. Never wait for the provider's
+  // cancellation promise before returning the winning response.
+  void reader.cancel(reason).catch(() => {});
+  try { reader.releaseLock(); } catch {}
+}
+
+// Replays exactly the bytes buffered while probing, then pipes the winning
+// stream. No speculative bytes are ever written to the client.
+function prependChunks(chunks, reader, onComplete, onAbort, onChunk) {
+  let index = 0;
+  const release = () => {
+    try { reader.releaseLock(); } catch {}
   };
   return new ReadableStream({
     async pull(controller) {
-      if (!sentFirst) {
-        sentFirst = true;
-        controller.enqueue(firstValue);
+      if (index < chunks.length) {
+        controller.enqueue(chunks[index++]);
         return;
       }
-      const { value, done } = await reader.read();
-      if (done) {
-        release();
-        controller.close();
-        return;
-      }
-      if (value && value.length > 0) controller.enqueue(value);
-    },
-    async cancel(reason) {
       try {
-        await reader.cancel(reason);
-      } finally {
+        const { value, done } = await reader.read();
+        if (done) {
+          release();
+          onComplete();
+          controller.close();
+        } else if (value?.length) {
+          onChunk(value);
+          controller.enqueue(value);
+        }
+      } catch (error) {
         release();
+        onAbort();
+        controller.error(error);
       }
+    },
+    cancel(reason) {
+      onAbort();
+      cancelReader(reader, reason);
     },
   });
+}
+
+// A translator may stop at [DONE] before the raw stream reaches EOF, or
+// hold its generator in a pending read when the consumer cancels. In both
+// cases release the underlying winner rather than waiting for its timeout.
+function translatedStream(stream, finish, abort) {
+  const reader = stream.getReader();
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const { value, done } = await reader.read();
+        if (done) {
+          reader.releaseLock();
+          finish();
+          controller.close();
+        } else {
+          controller.enqueue(value);
+        }
+      } catch (error) {
+        cancelReader(reader);
+        abort();
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      abort();
+      cancelReader(reader, reason);
+    },
+  });
+}
+
+function canHedge(payload, needsTools) {
+  // Only read-like plain inference requests. Tool invocation/results and
+  // provider-specific mutable request extensions are deliberately excluded.
+  if (needsTools || payload.functions?.length || payload.function_call != null ||
+      payload.store === true || payload.background === true ||
+      payload.n > 1 || payload.previous_response_id != null) return false;
+  return Array.isArray(payload.messages) && payload.messages.every((msg) =>
+    msg && ['system', 'developer', 'user', 'assistant'].includes(msg.role) &&
+    !msg.tool_calls?.length && !msg.function_call &&
+    (!Array.isArray(msg.content) || !msg.content.some((part) =>
+      ['tool_use', 'tool_result'].includes(part?.type))));
 }
 
 function countContentChars(value) {
@@ -364,6 +448,7 @@ export function createProxyRouter({
   env = process.env,
   store = null,
   timeout = 30000,
+  hedgeAfterMs = 0,
   now = Date.now,
   strategy = 'order',
   capabilities = {},
@@ -373,6 +458,9 @@ export function createProxyRouter({
   if (!VALID_STRATEGIES.has(strategy)) {
     throw new Error(`Invalid strategy: expected "order" or "fastest".`);
   }
+  if (!Number.isInteger(hedgeAfterMs) || hedgeAfterMs < 0 || hedgeAfterMs > 300000) {
+    throw new Error('hedgeAfterMs must be an integer between 0 and 300000.');
+  }
   const blocked = new Map();
   const startedAtMs = now();
   const counters = {
@@ -380,6 +468,9 @@ export function createProxyRouter({
     succeeded: 0,
     failed: 0,
     failovers: 0,
+    hedged: 0,
+    hedgeWins: 0,
+    hedgeAborts: 0,
     byProvider: new Map(),
   };
 
@@ -397,6 +488,7 @@ export function createProxyRouter({
   function getStats(configuredSources = []) {
     const snap = store?.snapshot?.() ?? {};
     const latency = snap.latency && typeof snap.latency === 'object' ? snap.latency : {};
+    const ttft = snap.ttft && typeof snap.ttft === 'object' ? snap.ttft : {};
     const cooldowns = snap.cooldowns && typeof snap.cooldowns === 'object' ? snap.cooldowns : {};
     const nowMs = now();
     const sources = new Set([
@@ -415,6 +507,8 @@ export function createProxyRouter({
         cooled_down: isCooling(store, blocked, source, source, nowMs),
         ewma_ms: typeof lat?.ewma === 'number' && Number.isFinite(lat.ewma) ? lat.ewma : null,
         samples: typeof lat?.samples === 'number' && Number.isFinite(lat.samples) ? lat.samples : 0,
+        ttftMs: Object.hasOwn(ttft, source) ? ttft[source]?.ewma ?? null : null,
+        ttftSamples: Object.hasOwn(ttft, source) ? ttft[source]?.samples ?? 0 : 0,
       };
     }
     return {
@@ -424,6 +518,9 @@ export function createProxyRouter({
       succeeded: counters.succeeded,
       failed: counters.failed,
       failovers: counters.failovers,
+      hedged: counters.hedged,
+      hedgeWins: counters.hedgeWins,
+      hedgeAborts: counters.hedgeAborts,
       by_provider,
       active_cooldowns: cooldowns,
     };
@@ -512,6 +609,260 @@ export function createProxyRouter({
         );
       };
 
+      if (isStream) {
+        // This queue is shared by both attempts, so the speculative candidate
+        // cannot be retried later and cooldowns are checked at launch time.
+        let nextIndex = 0;
+        const nextCandidate = () => {
+          while (nextIndex < plan.length) {
+            const entry = plan[nextIndex++];
+            if (!isCooling(store, blocked, entry.source, entry.id, now())) return entry;
+            attempts.push(`${entry.source} cooling down`);
+          }
+          return null;
+        };
+        const hasCandidate = () => plan.slice(nextIndex).some((entry) =>
+          !isCooling(store, blocked, entry.source, entry.id, now()));
+        const startAttempt = (entry, speculative = false) => {
+          const { source, model, id, provider } = entry;
+          const pStat = ensureProviderStat(source);
+          pStat.requests += 1;
+          if (triedUpstream && !speculative) counters.failovers += 1;
+          triedUpstream = true;
+          const controller = new AbortController();
+          const reqSignal = AbortSignal.any([
+            controller.signal, AbortSignal.timeout(timeout), ...(signal ? [signal] : []),
+          ]);
+          const startedAt = performance.now();
+          let reader;
+          const releaseOnAbort = () => cancelReader(reader);
+          reqSignal.addEventListener('abort', releaseOnAbort, { once: true });
+          const cleanup = () => reqSignal.removeEventListener('abort', releaseOnAbort);
+          const attempt = { controller, entry, pStat, outcome: null };
+          const failure = (reason) => {
+            pStat.failed += 1;
+            store?.recordError?.(id, reason);
+            attempts.push(`${source} ${reason}`);
+            return { kind: 'failed' };
+          };
+          const run = async () => {
+            try {
+              const canonical = toCanonicalRequest(payload, model, clientApi, true);
+              const upstreamBody = provider.wire === 'gemini'
+                ? openAIToGeminiRequest(canonical, model)
+                : canonical;
+              // Abort promptly even if a request adapter returns a late response.
+              // The late response must not leave an unconsumed body.
+              const responsePromise = Promise.resolve(request(resolveChatUrl(entry, true), {
+                method: 'POST', redirect: 'error', headers: resolveHeaders(entry, env),
+                body: JSON.stringify(upstreamBody), signal: reqSignal,
+              })).then((res) => {
+                if (reqSignal.aborted) void res.body?.cancel?.().catch(() => {});
+                return res;
+              });
+              let removeAbort;
+              const aborted = new Promise((_, reject) => {
+                const abort = () => reject(reqSignal.reason);
+                if (reqSignal.aborted) abort();
+                else reqSignal.addEventListener('abort', abort, { once: true });
+                removeAbort = () => reqSignal.removeEventListener('abort', abort);
+              });
+              let res;
+              try { res = await Promise.race([responsePromise, aborted]); }
+              finally { removeAbort(); }
+              reqSignal.throwIfAborted();
+              if (!res.ok) {
+                pStat.failed += 1;
+                void res.body?.cancel?.().catch(() => {});
+                handleRefusal(source, id, ' HTTP ', res.status, res.headers?.get?.('retry-after'));
+                return { kind: 'failed' };
+              }
+              if (!res.body) return failure('unreadable answer');
+
+              reader = res.body.getReader();
+              let ttft = null;
+              let onCommittedToken = null;
+              const probe = streamProbe(provider.wire, () => {
+                ttft = performance.now() - startedAt;
+                onCommittedToken?.(ttft);
+              });
+              const chunks = [];
+              let bufferedBytes = 0;
+              for (;;) {
+                const { done, value } = await reader.read();
+                reqSignal.throwIfAborted();
+                if (done) return failure('empty stream');
+                if (!value?.length) continue;
+                chunks.push(value);
+                bufferedBytes += value.byteLength;
+                const immediate = probe(value);
+                if (immediate?.empty) return failure('empty stream');
+                if (immediate?.error) {
+                  pStat.failed += 1;
+                  const status = normalizeStatusCode(immediate.error.code);
+                  if (status === 0 || status === 408 || status >= 500) {
+                    const reason = `${source} stream error ${status || 'before content'}`;
+                    store?.recordError?.(id, reason);
+                    attempts.push(reason);
+                  } else {
+                    handleRefusal(source, id, ' error ', status, res.headers?.get?.('retry-after'));
+                  }
+                  return { kind: 'failed' };
+                }
+                if (immediate?.valid) {
+                  return {
+                    kind: 'ready', reader, chunks, startedAt,
+                    recordToken: (callback) => {
+                      onCommittedToken = callback;
+                      if (ttft !== null) callback(ttft);
+                    },
+                    onChunk: (chunk) => {
+                      // Keep the optional token probe bounded even if a
+                      // committed stream never emits a recognizable token.
+                      bufferedBytes += chunk.byteLength;
+                      if (ttft === null && bufferedBytes <= MAX_BODY_BYTES) probe(chunk);
+                    },
+                    cleanup, aborted: () => reqSignal.aborted,
+                    abort: () => controller.abort(),
+                  };
+                }
+                if (bufferedBytes > MAX_BODY_BYTES) return failure('unreadable answer');
+              }
+            } catch (error) {
+              if (controller.signal.aborted) return { kind: 'cancelled' };
+              if (signal?.aborted) return { kind: 'fatal', error: makeHttpError('Request aborted.', 499, 'aborted') };
+              if (error?.code === 'authentication_error' || error?.code === 'upstream_error') return { kind: 'fatal', error };
+              return failure('network failure');
+            }
+          };
+          attempt.promise = run().then((outcome) => {
+            if (outcome.kind !== 'ready') {
+              cleanup();
+              cancelReader(reader);
+            }
+            attempt.outcome = outcome;
+            return { attempt, outcome };
+          });
+          return attempt;
+        };
+        const stopAttempt = (attempt, countHedgeAbort = false) => {
+          if (!attempt || (attempt.outcome && attempt.outcome.kind !== 'ready')) return;
+          if (countHedgeAbort) counters.hedgeAborts += 1;
+          attempt.controller.abort();
+        };
+        const commit = ({ attempt, outcome }) => {
+          const { source, model, id, provider } = attempt.entry;
+          const outModel = clientModel || id;
+          outcome.recordToken((ttft) => {
+            store?.recordTtft?.(id, ttft);
+            store?.recordTtft?.(source, ttft);
+            store?.flush?.();
+          });
+          attempt.pStat.succeeded += 1;
+          counters.succeeded += 1;
+          let finished = false;
+          let rawEnded = false;
+          const finish = () => {
+            if (finished || outcome.aborted()) return;
+            finished = true;
+            // Keep the abort listener until a translated stream is done:
+            // finish() can be reached before its source reader is exhausted.
+            const elapsed = Math.max(0, performance.now() - outcome.startedAt);
+            store?.recordLatency?.(id, elapsed);
+            store?.recordLatency?.(source, elapsed);
+            store?.flush?.();
+          };
+          const abort = () => {
+            outcome.abort();
+            outcome.cleanup();
+          };
+          const replayStream = prependChunks(outcome.chunks, outcome.reader, () => {
+            rawEnded = true;
+            finish();
+            outcome.cleanup();
+          }, abort, outcome.onChunk);
+          const openAIStream = provider.wire === 'gemini'
+            ? sseTextStream(geminiSSEToOpenAI(replayStream, outModel))
+            : replayStream;
+          const outStream = clientApi === 'anthropic'
+            ? sseTextStream(anthropicEventsFromOpenAI(openAIStream, outModel))
+            : openAIStream;
+          return {
+            source, model, wire: provider.wire, status: 200,
+            stream: outStream === replayStream ? replayStream : translatedStream(outStream, () => {
+              finish();
+              if (!rawEnded) abort();
+            }, abort),
+            attempts,
+          };
+        };
+
+        // At most one speculative attempt per client request. Remaining
+        // candidates, if both attempts fail, use ordinary sequential failover.
+        let mayHedge = hedgeAfterMs > 0 && hedgeAfterMs < timeout && canHedge(payload, needsTools);
+        for (let entry; (entry = nextCandidate());) {
+          if (signal?.aborted) throw makeHttpError('Request aborted.', 499, 'aborted');
+          const primary = startAttempt(entry);
+          let first;
+          let secondary;
+          if (mayHedge && hasCandidate()) {
+            let timer;
+            try {
+              first = await Promise.race([
+                primary.promise,
+                new Promise((resolve) => { timer = setTimeout(() => resolve(null), hedgeAfterMs); }),
+              ]);
+            } finally { clearTimeout(timer); }
+            if (!first) {
+              const backup = nextCandidate();
+              if (backup && !signal?.aborted) {
+                mayHedge = false;
+                counters.hedged += 1;
+                secondary = startAttempt(backup, true);
+              }
+            }
+          }
+          first ??= secondary
+            ? await Promise.race([primary.promise, secondary.promise])
+            : await primary.promise;
+          const other = first.attempt === primary ? secondary : primary;
+          if (signal?.aborted) {
+            stopAttempt(primary);
+            stopAttempt(secondary);
+            throw makeHttpError('Request aborted.', 499, 'aborted');
+          }
+          if (first.outcome.kind === 'fatal') {
+            stopAttempt(other);
+            throw first.outcome.error;
+          }
+          if (first.outcome.kind === 'ready') {
+            if (secondary) {
+              if (first.attempt === secondary) counters.hedgeWins += 1;
+              stopAttempt(other, true);
+            }
+            return commit(first);
+          }
+          if (secondary) {
+            // A retryable failure in one arm must not discard the live arm.
+            const last = await other.promise;
+            if (signal?.aborted) {
+              stopAttempt(other);
+              throw makeHttpError('Request aborted.', 499, 'aborted');
+            }
+            if (last.outcome.kind === 'fatal') throw last.outcome.error;
+            if (last.outcome.kind === 'ready') {
+              if (last.attempt === secondary) counters.hedgeWins += 1;
+              return commit(last);
+            }
+          }
+        }
+        throw makeHttpError(
+          redact(`No model answered: ${attempts.join(', ')}`),
+          502,
+          'all_providers_failed',
+        );
+      }
+
       for (const entry of plan) {
         const { source, model, id, provider } = entry;
         if (isCooling(store, blocked, source, id, now())) {
@@ -561,80 +912,6 @@ export function createProxyRouter({
 
         const outModel = clientModel || id;
 
-        if (isStream) {
-          if (!res.body) {
-            pStat.failed += 1;
-            store?.recordError?.(id, 'unreadable answer');
-            attempts.push(`${source} unreadable answer`);
-            continue;
-          }
-
-          // Peek only the first chunk before committing 200 SSE headers.
-          const reader = res.body.getReader();
-          let first;
-          try {
-            first = await reader.read();
-          } catch {
-            try { reader.releaseLock(); } catch {}
-            pStat.failed += 1;
-            if (signal?.aborted) throw makeHttpError('Request aborted.', 499, 'aborted');
-            store?.recordError?.(id, 'network failure');
-            attempts.push(`${source} network failure`);
-            continue;
-          }
-
-          if (first.done) {
-            try { reader.releaseLock(); } catch {}
-            pStat.failed += 1;
-            store?.recordError?.(id, 'empty stream');
-            attempts.push(`${source} empty stream`);
-            continue;
-          }
-
-          const firstText = new TextDecoder().decode(first.value, { stream: true });
-          const immediate = extractImmediateStreamError(firstText);
-          if (immediate?.empty) {
-            await reader.cancel().catch(() => {});
-            try { reader.releaseLock(); } catch {}
-            pStat.failed += 1;
-            store?.recordError?.(id, 'empty stream');
-            attempts.push(`${source} empty stream`);
-            continue;
-          }
-          if (immediate?.error) {
-            await reader.cancel().catch(() => {});
-            try { reader.releaseLock(); } catch {}
-            pStat.failed += 1;
-            const status = normalizeStatusCode(immediate.error.code);
-            if (status === 429) {
-              handleRefusal(source, id, ' error ', status, res.headers?.get?.('retry-after'));
-            } else if (status === 0 || status === 408 || status >= 500) {
-              const reason = `${source} stream error ${status || 'before content'}`;
-              store?.recordError?.(id, reason);
-              attempts.push(reason);
-            } else {
-              handleRefusal(source, id, ' error ', status, res.headers?.get?.('retry-after'));
-            }
-            continue;
-          }
-
-          const elapsed = Math.max(0, performance.now() - startedAt);
-          store?.recordLatency?.(id, elapsed);
-          store?.recordLatency?.(source, elapsed);
-          store?.flush?.();
-          pStat.succeeded += 1;
-          counters.succeeded += 1;
-
-          const replayStream = prependChunk(first.value, reader);
-          const openAIStream = provider.wire === 'gemini'
-            ? sseTextStream(geminiSSEToOpenAI(replayStream, outModel))
-            : replayStream;
-          const outStream = clientApi === 'anthropic'
-            ? sseTextStream(anthropicEventsFromOpenAI(openAIStream, outModel))
-            : openAIStream;
-
-          return { source, model, wire: provider.wire, status: 200, stream: outStream, attempts };
-        }
 
         let data;
         try {
@@ -815,6 +1092,7 @@ export function createProxyServer({
   env = process.env,
   store = null,
   timeout = 30000,
+  hedgeAfterMs = 0,
   now = Date.now,
   strategy = 'order',
   aliases = {},
@@ -834,6 +1112,7 @@ export function createProxyServer({
     env,
     store,
     timeout,
+    hedgeAfterMs,
     now,
     strategy,
     capabilities,

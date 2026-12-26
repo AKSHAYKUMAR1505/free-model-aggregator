@@ -14,7 +14,7 @@ fma launch <claude|cursor|cline|opencode> [--config path] [--models m1,m2,...] [
 fma models <${listProviderIds().join('|')}|all> [model ...]
 fma chat source/model [fallback ...]   < prompt.txt
 fma serve [--config path] [--host 127.0.0.1] [--port 4141] [--models m1,m2,...] [--auto]
-          [--strategy order|fastest] [--timeout ms] [--token secret]
+          [--strategy order|fastest] [--timeout ms] [--hedge-after ms] [--token secret]
 fma doctor [source ...]
 fma openai-to-anthropic|openai-to-gemini|anthropic-to-openai model < request.json
 
@@ -113,6 +113,8 @@ function parseServeArgs(argv) {
       opts.strategy = s;
     } else if (flag === '--timeout') {
       opts.timeout = parseIntInRange(next(), 'Timeout', 1000, 300000);
+    } else if (flag === '--hedge-after') {
+      opts.hedgeAfterMs = parseIntInRange(next(), 'Hedge delay', 0, 300000);
     } else if (flag === '--auto' && value === undefined) {
       opts.auto = true;
     } else if (flag === '--token') {
@@ -252,6 +254,7 @@ try {
     const port = opts.port ?? config?.port ?? 4141;
     const strategy = opts.strategy ?? config?.strategy ?? 'order';
     const timeout = opts.timeout ?? config?.timeout ?? 30000;
+    const hedgeAfterMs = opts.hedgeAfterMs ?? config?.hedgeAfterMs ?? 0;
     const authToken = opts.token ?? process.env.FMA_PROXY_TOKEN ?? '';
     const envModels = process.env.FMA_MODELS;
     let models = opts.models !== undefined
@@ -278,6 +281,7 @@ try {
       models,
       store,
       timeout,
+      hedgeAfterMs,
       strategy,
       aliases,
       customProviders,

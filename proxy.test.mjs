@@ -1136,3 +1136,367 @@ test('pre-first-chunk SSE failover handles OpenAI errors, Gemini errors, empty E
   }
   assert.ok(chunks.join('').includes('third'));
 });
+
+test('opt-in hedge commits secondary first valid event and aborts the stalled primary', async () => {
+  const calls = [];
+  let primaryAborted = false;
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    store: createStateStore(),
+    request: async (url, { signal }) => {
+      calls.push(url);
+      if (url.includes('11434')) {
+        signal.addEventListener('abort', () => { primaryAborted = true; }, { once: true });
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        return sseResponse(['data: {"choices":[{"delta":{"content":"primary"}}]}\n\n']);
+      }
+      return sseResponse(['data: {"choices":[{"delta":{"content":"secondary"}}]}\n\n', 'data: [DONE]\n\n']);
+    },
+  });
+  const result = await route(['ollama/primary', 'lmstudio/secondary'], {
+    stream: true, messages: [{ role: 'user', content: 'synthetic' }],
+  });
+  assert.equal(result.source, 'lmstudio');
+  assert.equal(primaryAborted, true);
+  assert.equal(calls.length, 2);
+  const output = await new Response(result.stream).text();
+  assert.match(output, /secondary/);
+  assert.doesNotMatch(output, /primary/);
+  assert.equal(route.stats().hedged, 1);
+  assert.equal(route.stats().hedgeWins, 1);
+  assert.equal(route.stats().hedgeAborts, 1);
+  assert.equal(typeof route.stats().by_provider.lmstudio.ttftMs, 'number');
+});
+
+const hedgePayload = { stream: true, messages: [{ role: 'user', content: 'synthetic' }] };
+const hedgeModels = ['ollama/primary', 'lmstudio/secondary'];
+const event = (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+
+function controlledSse() {
+  let controller;
+  let cancelled = 0;
+  const response = new Response(new ReadableStream({
+    start(c) { controller = c; },
+    cancel() { cancelled += 1; },
+  }), { headers: { 'Content-Type': 'text/event-stream' } });
+  return {
+    response,
+    push(data) { controller.enqueue(typeof data === 'string' ? new TextEncoder().encode(data) : data); },
+    close() { controller.close(); },
+    error(reason) { controller.error(reason); },
+    get cancelled() { return cancelled; },
+  };
+}
+
+test('hedge primary commits after speculative launch and cancels secondary reader', async () => {
+  const primary = controlledSse();
+  const secondary = controlledSse();
+  let secondarySignal;
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url, { signal }) => {
+      if (url.includes('11434')) return primary.response;
+      secondarySignal = signal;
+      primary.push(event('primary-win'));
+      primary.close();
+      return secondary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  assert.equal(result.source, 'ollama');
+  assert.equal(secondarySignal.aborted, true);
+  assert.equal(secondary.cancelled, 1);
+  assert.equal(await new Response(result.stream).text(), event('primary-win'));
+  assert.deepEqual([route.stats().hedged, route.stats().hedgeWins, route.stats().hedgeAborts], [1, 0, 1]);
+  assert.equal(route.stats().by_provider.lmstudio.failed, 0);
+});
+
+test('hedge ignores heartbeat, partial data and split SSE frames; winner bytes replay exactly once', async () => {
+  const primary = controlledSse();
+  const secondary = controlledSse();
+  const bytes = new TextEncoder().encode(': ping\r\ndata: {"choices":[{"delta":{"content":"市"}}]}\r\n\r\ndata: [DONE]\r\n\r\n');
+  const expected = new TextDecoder().decode(bytes);
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url) => {
+      if (url.includes('11434')) {
+        primary.push(': ping\n\ndata: {"choices":');
+        return primary.response;
+      }
+      for (const byte of bytes) secondary.push(new Uint8Array([byte]));
+      secondary.close();
+      return secondary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  assert.equal(result.source, 'lmstudio');
+  assert.equal(primary.cancelled, 1);
+  assert.equal(await new Response(result.stream).text(), expected);
+  assert.equal(route.stats().hedgeAborts, 1);
+});
+
+test('hedge does not start after role-only valid first chunk; TTFT waits for first token; latency waits for completion', async () => {
+  const primary = controlledSse();
+  const calls = [];
+  const store = createStateStore();
+  const route = createProxyRouter({
+    store,
+    hedgeAfterMs: 5,
+    request: async (url) => {
+      calls.push(url);
+      primary.push('data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n');
+      return primary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  assert.equal(result.source, 'ollama');
+  assert.equal(route.stats().by_provider.ollama.ttftMs, null);
+  assert.equal(route.stats().by_provider.ollama.ewma_ms, null);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(calls.length, 1);
+  primary.push(event('token'));
+  primary.close();
+  assert.match(await new Response(result.stream).text(), /token/);
+  const stats = route.stats().by_provider.ollama;
+  assert.equal(stats.ttftSamples, 1);
+  assert.equal(stats.samples, 1);
+  assert.ok(stats.ewma_ms >= stats.ttftMs);
+  assert.equal(route.stats().hedged, 0);
+});
+
+test('hedge retries neither loser nor failed arm; both retryable failures continue to next healthy candidate', async () => {
+  const primary = controlledSse();
+  const calls = [];
+  const store = createStateStore();
+  store.recordCooldown('groq', 10000, 'synthetic cooldown');
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    store,
+    env: { GROQ_API_KEY: 'synthetic-test-key' },
+    request: async (url, init) => {
+      const model = JSON.parse(init.body).model;
+      calls.push(model);
+      if (model === 'primary') return primary.response;
+      if (model === 'secondary') {
+        primary.push('data: {"error":{"code":503}}\n\n');
+        primary.close();
+        return new Response('rate limit', { status: 429, headers: { 'Retry-After': '30' } });
+      }
+      return sseResponse([event('third')]);
+    },
+  });
+  const result = await route(['ollama/primary', 'groq/unhealthy', 'lmstudio/secondary', 'ollama/third'], hedgePayload);
+  assert.equal(result.model, 'third');
+  assert.deepEqual(calls, ['primary', 'secondary', 'third']);
+  assert.equal(store.isCoolingDown('lmstudio'), true);
+  assert.equal(route.stats().hedgeAborts, 0);
+  assert.equal(route.stats().failovers, 1);
+  assert.match(await new Response(result.stream).text(), /third/);
+});
+
+test('hedge preserves fatal authentication refusal and aborts the other in-flight reader', async () => {
+  const primary = controlledSse();
+  let primarySignal;
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url, { signal }) => {
+      if (url.includes('11434')) {
+        primarySignal = signal;
+        return primary.response;
+      }
+      return new Response('unauthorized', { status: 401 });
+    },
+  });
+  await assert.rejects(route(hedgeModels, hedgePayload), { status: 401, code: 'authentication_error' });
+  assert.equal(primarySignal.aborted, true);
+  assert.equal(primary.cancelled, 1);
+  assert.equal(route.stats().succeeded, 0);
+});
+
+test('hedge client abort cancels both readers and records no provider failure for voluntary cancellation', async () => {
+  const primary = controlledSse();
+  const secondary = controlledSse();
+  const client = new AbortController();
+  let notifyHedged;
+  const hedged = new Promise((resolve) => { notifyHedged = resolve; });
+  const signals = [];
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url, { signal }) => {
+      signals.push(signal);
+      if (url.includes('11434')) return primary.response;
+      notifyHedged();
+      return secondary.response;
+    },
+  });
+  const pending = route(hedgeModels, hedgePayload, { signal: client.signal });
+  await hedged;
+  // Let the secondary obtain its reader before cancelling the client.
+  await new Promise((resolve) => setImmediate(resolve));
+  client.abort();
+  await assert.rejects(pending, { status: 499, code: 'aborted' });
+  assert.equal(primary.cancelled, 1);
+  assert.equal(secondary.cancelled, 1);
+  assert.ok(signals.every((signal) => signal.aborted));
+  assert.equal(route.stats().by_provider.ollama.failed, 0);
+  assert.equal(route.stats().by_provider.lmstudio.failed, 0);
+});
+
+test('hedging disabled by default and for tool, non-streaming and stored requests', async () => {
+  const cases = [
+    [{}, hedgePayload],
+    [{ hedgeAfterMs: 0 }, hedgePayload],
+    [{ hedgeAfterMs: 5 }, { ...hedgePayload, tools: [{ type: 'function', function: { name: 'noop' } }] }],
+    [{ hedgeAfterMs: 5 }, { ...hedgePayload, messages: [{ role: 'tool', content: 'synthetic' }] }],
+    [{ hedgeAfterMs: 5 }, { ...hedgePayload, store: true }],
+    [{ hedgeAfterMs: 5 }, { ...hedgePayload, stream: false }],
+    [{ hedgeAfterMs: 1000, timeout: 1000 }, hedgePayload],
+  ];
+  for (const [options, payload] of cases) {
+    let calls = 0;
+    const route = createProxyRouter({
+      ...options,
+      request: async () => {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return payload.stream ? sseResponse([event('primary')]) :
+          Response.json({ choices: [{ message: { content: 'primary' }, finish_reason: 'stop' }] });
+      },
+    });
+    const result = await route(hedgeModels, payload);
+    if (result.stream) await new Response(result.stream).text();
+    assert.equal(result.source, 'ollama');
+    assert.equal(calls, 1);
+    assert.equal(route.stats().hedged, 0);
+  }
+  for (const hedgeAfterMs of [-1, 1.1, 300001, '10', null]) {
+    assert.throws(() => createProxyRouter({ hedgeAfterMs }), /hedgeAfterMs/);
+  }
+});
+
+test('HTTP entry point emits only winning SSE bytes and exposes hedge and TTFT counters in GET /stats', async () => {
+  const primary = controlledSse();
+  await withServer({
+    models: hedgeModels, hedgeAfterMs: 5, store: createStateStore(),
+    request: async (url) => url.includes('11434') ? primary.response :
+      sseResponse([event('secondary'), 'data: [DONE]\n\n']),
+  }, async ({ url }) => {
+    const response = await fetch(`${url}/v1/chat/completions`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...hedgePayload, model: 'auto' }),
+    });
+    assert.equal(response.headers.get('x-fma-provider'), 'lmstudio');
+    assert.equal(await response.text(), event('secondary') + 'data: [DONE]\n\n');
+    assert.equal(primary.cancelled, 1);
+    const stats = await (await fetch(`${url}/stats`)).json();
+    assert.equal(stats.hedged, 1);
+    assert.equal(stats.hedgeWins, 1);
+    assert.equal(stats.hedgeAborts, 1);
+    assert.equal(stats.succeeded, 1);
+    assert.equal(stats.by_provider.ollama.ttftMs, null);
+    assert.equal(stats.by_provider.lmstudio.ttftSamples, 1);
+    assert.equal(typeof stats.by_provider.lmstudio.ttftMs, 'number');
+  });
+});
+
+test('cancelling a committed stream never switches provider or emits another provider response', async () => {
+  let calls = 0;
+  const primary = controlledSse();
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async () => {
+      calls += 1;
+      primary.push(event('primary'));
+      return primary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  const reader = result.stream.getReader();
+  const { value } = await reader.read();
+  assert.equal(new TextDecoder().decode(value), event('primary'));
+  await reader.cancel(); // consumer closes the committed stream
+  assert.equal(primary.cancelled, 1);
+  assert.equal(calls, 1);
+  assert.equal(route.stats().hedged, 0);
+});
+
+test('a failed speculative arm leaves the primary active and does not count as a cancelled loser', async () => {
+  const primary = controlledSse();
+  let speculativeLaunched;
+  const launched = new Promise((resolve) => { speculativeLaunched = resolve; });
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url) => {
+      if (url.includes('11434')) return primary.response;
+      speculativeLaunched();
+      return sseResponse(['data: {"error":{"code":503}}\n\n']);
+    },
+  });
+  const pending = route(hedgeModels, hedgePayload);
+  await launched;
+  await new Promise((resolve) => setImmediate(resolve));
+  primary.push(event('primary survived'));
+  primary.close();
+  const result = await pending;
+  assert.equal(result.source, 'ollama');
+  assert.match(await new Response(result.stream).text(), /primary survived/);
+  const stats = route.stats();
+  assert.equal(stats.hedgeWins, 0);
+  assert.equal(stats.hedgeAborts, 0);
+  assert.equal(stats.by_provider.lmstudio.failed, 1);
+});
+
+test('a request adapter that returns a late response after it loses has its body cancelled', async () => {
+  const latePrimary = controlledSse();
+  let resolvePrimary;
+  const pendingPrimary = new Promise((resolve) => { resolvePrimary = resolve; });
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async (url) => url.includes('11434') ? pendingPrimary : sseResponse([event('winner')]),
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  assert.equal(result.source, 'lmstudio');
+  resolvePrimary(latePrimary.response);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(latePrimary.cancelled, 1);
+  assert.match(await new Response(result.stream).text(), /winner/);
+});
+
+test('a mid-stream error after commitment propagates without launching another provider', async () => {
+  const primary = controlledSse();
+  let calls = 0;
+  const route = createProxyRouter({
+    hedgeAfterMs: 5,
+    request: async () => {
+      calls += 1;
+      primary.push(event('primary'));
+      return primary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload);
+  const reader = result.stream.getReader();
+  assert.equal(new TextDecoder().decode((await reader.read()).value), event('primary'));
+  primary.error(new Error('synthetic mid-stream error'));
+  await assert.rejects(reader.read(), /synthetic mid-stream error/);
+  assert.equal(calls, 1);
+  assert.equal(route.stats().hedged, 0);
+});
+
+test('cancelling an Anthropic-translated winner aborts the underlying OpenAI reader', async () => {
+  const primary = controlledSse();
+  let upstreamSignal;
+  const route = createProxyRouter({
+    request: async (_url, { signal }) => {
+      upstreamSignal = signal;
+      primary.push(event('token'));
+      return primary.response;
+    },
+  });
+  const result = await route(hedgeModels, hedgePayload, { clientApi: 'anthropic' });
+  const reader = result.stream.getReader();
+  const first = await reader.read();
+  assert.match(new TextDecoder().decode(first.value), /message_start/);
+  await reader.cancel();
+  assert.equal(primary.cancelled, 1);
+  assert.equal(upstreamSignal.aborted, true);
+});

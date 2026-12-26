@@ -29,7 +29,7 @@
 ## Why Use This?
 
 - **One local endpoint** (`127.0.0.1:4141`) speaking **both OpenAI and Anthropic wires** — streaming SSE, tool calling, vision, and offline `POST /v1/messages/count_tokens` for Claude Code.
-- **Automatic cooldown & failover** — when Provider 1 returns `429`/`5xx`/timeout or breaks mid-stream, `fma serve` cools it down and retries on Provider 2. `--strategy fastest` routes using EWMA latency saved locally in `state.json`.
+- **Automatic cooldown & failover** — when Provider 1 returns `429`/`5xx`, times out, or fails before the first committed SSE event, `fma serve` cools it down and retries on Provider 2. `--strategy fastest` routes using EWMA latency saved locally in `state.json`.
 - **Zero dependencies, zero telemetry, zero secret leaks** — pure Node.js 24 ESM, `fma.json` rejects raw secrets (`keyEnv` only), and the [browser workbench](https://aryanpatelx.github.io/free-model-aggregator/) runs strictly offline (`connect-src 'none'`).
 
 ## 30-Second Quickstart
@@ -99,18 +99,40 @@ Run `fma init` (or build one visually in the [Config Builder](https://aryanpatel
 - `aliases`: named groups like `auto`, `fast`, `coding` (case-insensitive).
 - `strategy`: `"order"` (default) or `"fastest"` (EWMA latency from `state.json`).
 - `timeout`: request timeout in ms (`1000`–`300000`, default `30000`).
+- `hedgeAfterMs`: speculative streaming fallback delay in ms (`0`–`300000`, default `0`/disabled).
 - `host` / `port`: bind address (default `127.0.0.1:4141`).
 - `customProviders`: extra OpenAI-compatible endpoints (`llama.cpp`, `vLLM`, etc.) using `keyEnv` only — raw secret fields are rejected.
 
-Flags: `--config <path>` (or `FMA_CONFIG_PATH`), `--host`, `--port`, `--models` (or `FMA_MODELS`), `--strategy order|fastest`, `--timeout <ms>`, and `--token <secret>` (or `FMA_PROXY_TOKEN`). Binding to a non-loopback `--host` prints a warning unless `--token` is set.
+Flags: `--config <path>` (or `FMA_CONFIG_PATH`), `--host`, `--port`, `--models` (or `FMA_MODELS`), `--strategy order|fastest`, `--timeout <ms>`, `--hedge-after <ms>`, and `--token <secret>` (or `FMA_PROXY_TOKEN`). Binding to a non-loopback `--host` prints a warning unless `--token` is set.
 
 Proxy endpoints:
 - `GET /health` — host, models, provider flags (never secrets; `{ "ok": true }` when unauthenticated and `--token` is set).
-- `GET /stats` — live request/failover counts, EWMA latency, active cooldowns (zero prompts or secrets).
+- `GET /stats` — live request/failover counts, per-provider EWMA total latency (`ewma_ms`), first-token latency (`ttftMs`, `ttftSamples`), hedging counters, and active cooldowns (zero prompts or secrets).
 - `GET /v1/models` — configured model list (OpenAI or Anthropic shape).
 - `POST /v1/chat/completions` — OpenAI chat completions (JSON or `stream: true` SSE).
 - `POST /v1/messages` — Anthropic messages (JSON or `stream: true` SSE).
 - `POST /v1/messages/count_tokens` — offline token estimator for Claude Code.
+
+### Optional streaming hedging
+
+`fma serve --hedge-after 5000` starts one speculative request to the next healthy
+configured candidate if the primary has not emitted a complete, valid SSE event
+within five seconds. A delay of `0` or at least the request timeout disables
+speculation. The first valid event commits its stream; the other request is
+aborted, and no fallback or hedge takes place after commitment. Requests with
+tools, tool history, storage, background work, or multiple completions continue
+using ordinary sequential failover.
+
+This can send the same prompt to two configured providers and may consume both
+providers' quotas before cancellation. It is off by default.
+
+`/stats` adds `hedged` (speculative launches), `hedgeWins` (speculative
+winners), and `hedgeAborts` (losers cancelled after a winner commits).
+`failovers` counts ordinary sequential attempts. TTFT is an independent EWMA
+of time from the winning upstream request's start to its first non-empty content,
+reasoning, refusal, or tool-call delta; role-only and heartbeat events do not
+count as tokens. Total response latency is measured through completion. Streams
+without a recognized token do not contribute a TTFT sample.
 
 ### OpenCode config (`opencode.json`)
 

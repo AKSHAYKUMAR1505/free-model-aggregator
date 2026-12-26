@@ -8,7 +8,7 @@ const EWMA_ALPHA = 0.3;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function emptyState() {
-  return { version: 1, cooldowns: {}, latency: {}, errors: {} };
+  return { version: 1, cooldowns: {}, latency: {}, ttft: {}, errors: {} };
 }
 
 function round1(value) {
@@ -42,13 +42,14 @@ function normalizeState(raw) {
     }
   }
 
-  if (raw.latency && typeof raw.latency === 'object' && !Array.isArray(raw.latency)) {
-    for (const [key, value] of Object.entries(raw.latency)) {
+  for (const metric of ['latency', 'ttft']) {
+    if (!raw[metric] || typeof raw[metric] !== 'object' || Array.isArray(raw[metric])) continue;
+    for (const [key, value] of Object.entries(raw[metric])) {
       if (!isSafeKey(key) || !value || typeof value !== 'object') continue;
       const ewma = Number(value.ewma);
       const samples = Number(value.samples);
       if (Number.isFinite(ewma) && ewma >= 0 && Number.isInteger(samples) && samples > 0) {
-        clean.latency[key] = { ewma: round1(ewma), samples };
+        clean[metric][key] = { ewma: round1(ewma), samples };
       }
     }
   }
@@ -139,15 +140,23 @@ export function createStateStore({ path, now = Date.now } = {}) {
     delete state.cooldowns[key];
   }
 
-  function recordLatency(key, ms) {
+  function recordMetric(metric, key, ms) {
     if (!isSafeKey(key) || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return;
-    const prev = Object.hasOwn(state.latency, key) ? state.latency[key] : null;
+    const prev = Object.hasOwn(metric, key) ? metric[key] : null;
     if (!prev) {
-      state.latency[key] = { ewma: round1(ms), samples: 1 };
+      metric[key] = { ewma: round1(ms), samples: 1 };
     } else {
       const ewma = (1 - EWMA_ALPHA) * prev.ewma + EWMA_ALPHA * ms;
-      state.latency[key] = { ewma: round1(ewma), samples: prev.samples + 1 };
+      metric[key] = { ewma: round1(ewma), samples: prev.samples + 1 };
     }
+  }
+
+  function recordLatency(key, ms) {
+    recordMetric(state.latency, key, ms);
+  }
+
+  function recordTtft(key, ms) {
+    recordMetric(state.ttft, key, ms);
   }
 
   function recordError(key, reason) {
@@ -169,11 +178,15 @@ export function createStateStore({ path, now = Date.now } = {}) {
     for (const [key, entry] of Object.entries(state.latency)) {
       latency[key] = { ewma: entry.ewma, samples: entry.samples };
     }
+    const ttft = {};
+    for (const [key, entry] of Object.entries(state.ttft)) {
+      ttft[key] = { ewma: entry.ewma, samples: entry.samples };
+    }
     const errors = {};
     for (const [key, entry] of Object.entries(state.errors)) {
       errors[key] = { reason: entry.reason, at: entry.at };
     }
-    return { version: 1, cooldowns, latency, errors };
+    return { version: 1, cooldowns, latency, ttft, errors };
   }
 
   function flush() {
@@ -187,6 +200,7 @@ export function createStateStore({ path, now = Date.now } = {}) {
     recordCooldown,
     clearCooldown,
     recordLatency,
+    recordTtft,
     recordError,
     snapshot,
     flush

@@ -8,7 +8,7 @@
 flowchart LR
   Client["Client (Cursor / Cline / OpenCode / Claude Code)"] --> Proxy["proxy.mjs (127.0.0.1:4141)"]
   Proxy --> Config["config.mjs (aliases, strategy, authToken)"]
-  Proxy --> State["state.mjs (EWMA latency, cooldowns)"]
+  Proxy --> State["state.mjs (EWMA latency, TTFT, cooldowns)"]
   Proxy --> Wire["lib/wire.ts (OpenAI ↔ Anthropic ↔ Gemini)"]
   Wire --> Adapters["adapters.mjs (7 built-in + customProviders)"]
   Adapters --> Upstream["Local Ollama/LM Studio or opt-in free APIs"]
@@ -21,7 +21,7 @@ flowchart LR
 | `cli.mjs` | CLI entrypoint (`fma init`, `fma doctor`, `fma serve`, `fma launch`) |
 | `config.mjs` | Strict `fma.json` loader & validator (rejects raw secrets; `keyEnv` only; prototype-pollution guards) |
 | `proxy.mjs` | Loopback HTTP/SSE server (`/v1/chat/completions`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/models`, `/health`, `/stats`) |
-| `state.mjs` | Atomic persistence for cooldowns (`Retry-After` monotonic) and EWMA latency (`--strategy fastest`) |
+| `state.mjs` | Atomic persistence for cooldowns (`Retry-After` monotonic) and separate total latency / first-token EWMAs (`--strategy fastest` uses total latency) |
 | `adapters.mjs` | Provider registry, auth header assembly, URL formatting, paginated model discovery |
 | `router.mjs` | Free-model eligibility checks (rejects non-zero pricing, bare `:free` slugs, Ollama `:cloud` tags) |
 | `lib/wire.ts` | Canonical wire translator (tools, vision, stop sequences, errors, refusals, streaming SSE) |
@@ -35,7 +35,7 @@ flowchart LR
 2. **Zero embedded secrets:** `fma.json` rejects raw `apiKey`/`api_key`/`token`/`secret` fields at load time. Keys stay strictly in environment variables (`keyEnv`).
 3. **Fail-closed free checks:** OpenRouter slugs must end in `:free` with numeric zero prompt and completion pricing; Ollama `:cloud` / `-cloud` tags are rejected.
 4. **Offline browser workbench:** `docs/index.html` enforces `Content-Security-Policy: default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'`.
-5. **Pre-first-chunk failover only:** Streaming failover only switches providers before the first valid SSE chunk is committed to the client, preventing mixed outputs.
+5. **Pre-first-chunk failover only:** Streaming failover only switches providers before the first valid SSE chunk is committed to the client, preventing mixed outputs. Optional `--hedge-after` races at most two healthy candidates for one read-like streaming request; the winner commits one stream and aborts the other. Tool-enabled requests are not hedged.
 
 ## v0.5.0 Roadmap (Open for Contributors)
 

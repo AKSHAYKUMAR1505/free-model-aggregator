@@ -33,15 +33,15 @@ test('defaultStatePath respects FMA_STATE_PATH, XDG_CACHE_HOME, LOCALAPPDATA, an
 test('loadState recovers cleanly from missing and corrupt JSON files', () => {
   withTempDir((dir) => {
     const missing = join(dir, 'does-not-exist.json');
-    assert.deepEqual(loadState(missing), { version: 1, cooldowns: {}, latency: {}, errors: {} });
+    assert.deepEqual(loadState(missing), { version: 1, cooldowns: {}, latency: {}, ttft: {}, errors: {} });
 
     const corrupt = join(dir, 'corrupt.json');
     writeFileSync(corrupt, '{not valid json', 'utf8');
-    assert.deepEqual(loadState(corrupt), { version: 1, cooldowns: {}, latency: {}, errors: {} });
+    assert.deepEqual(loadState(corrupt), { version: 1, cooldowns: {}, latency: {}, ttft: {}, errors: {} });
 
     const wrongShape = join(dir, 'array.json');
     writeFileSync(wrongShape, '["nope"]', 'utf8');
-    assert.deepEqual(loadState(wrongShape), { version: 1, cooldowns: {}, latency: {}, errors: {} });
+    assert.deepEqual(loadState(wrongShape), { version: 1, cooldowns: {}, latency: {}, ttft: {}, errors: {} });
   });
 });
 
@@ -60,6 +60,7 @@ test('saveState creates parent dirs atomically and returns false when path is un
       version: 1,
       cooldowns: { openrouter: { until: 5000, reason: 'rate_limit' } },
       latency: { ollama: { ewma: 12.3, samples: 2 } },
+      ttft: {},
       errors: { groq: { reason: 'HTTP 503', at: 4000 } }
     });
 
@@ -133,6 +134,23 @@ test('in-memory store flush is a no-op returning false and rejects prototype key
   store.recordCooldown('__proto__', 5_000);
   store.recordLatency('constructor', 10);
   store.recordError('prototype', 'bad');
-  assert.deepEqual(store.snapshot(), { version: 1, cooldowns: {}, latency: {}, errors: {} });
+  assert.deepEqual(store.snapshot(), { version: 1, cooldowns: {}, latency: {}, ttft: {}, errors: {} });
   assert.equal(store.flush(), false);
+});
+
+test('TTFT is persisted with its own EWMA and migrated from older state independently of latency', () => {
+  withTempDir((dir) => {
+    const path = join(dir, 'old.json');
+    writeFileSync(path, JSON.stringify({ version: 1, latency: { ollama: { ewma: 200, samples: 1 } } }));
+    const store = createStateStore({ path });
+    assert.deepEqual(store.snapshot().ttft, {});
+    store.recordTtft('ollama', 10);
+    store.recordTtft('ollama', 20);
+    store.recordTtft('ollama', -1);
+    store.recordTtft('__proto__', 1);
+    assert.deepEqual(store.snapshot().ttft, { ollama: { ewma: 13, samples: 2 } });
+    assert.deepEqual(store.snapshot().latency, { ollama: { ewma: 200, samples: 1 } });
+    assert.equal(store.flush(), true);
+    assert.deepEqual(createStateStore({ path }).snapshot().ttft, { ollama: { ewma: 13, samples: 2 } });
+  });
 });

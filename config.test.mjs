@@ -29,6 +29,7 @@ test('validateConfig applies defaults and normalizes models', () => {
     aliases: {},
     strategy: 'order',
     timeout: 30000,
+    hedgeAfterMs: 0,
     host: '127.0.0.1',
     port: 4141,
     customProviders: {},
@@ -266,4 +267,14 @@ test('buildInitConfig creates clean config, sensible aliases, snippets, and neve
   const minimal = buildInitConfig({ models: [], aliases: { custom: ['ollama/a'] } });
   assert.deepEqual(minimal.config.aliases, { custom: ['ollama/a'] });
   assert.match(minimal.snippets.claudeCode, /ANTHROPIC_BASE_URL=http:\/\/127\.0\.0\.1:4141/);
+});
+
+test('hedgeAfterMs is opt-in and accepts only an integer delay from 0 through 300000', () => {
+  assert.equal(validateConfig({}).hedgeAfterMs, 0);
+  assert.equal(validateConfig({ hedgeAfterMs: 0 }).hedgeAfterMs, 0);
+  assert.equal(validateConfig({ hedgeAfterMs: 1 }).hedgeAfterMs, 1);
+  assert.equal(validateConfig({ hedgeAfterMs: 300000 }).hedgeAfterMs, 300000);
+  for (const hedgeAfterMs of [-1, 1.5, 300001, '10', null]) {
+    assert.throws(() => validateConfig({ hedgeAfterMs }), /hedgeAfterMs/);
+  }
 });

@@ -912,6 +912,78 @@ test('sseTextStream releases upstream generator on cancel and normal completion'
   assert.equal(finiteCleanups, 1);
 });
 
+test('Gemini thought summaries are omitted from JSON answer choices, not ordinary text or usage', () => {
+  const result = geminiToOpenAIResponse({
+    candidates: [
+      {
+        index: 2,
+        content: { parts: [
+          { thought: true, text: 'summary' },
+          { text: 'answer' },
+          { thought: false, text: '!' },
+          { thoughtSignature: 'fixture-signature', text: ' 🌍' },
+        ] },
+        finishReason: 'STOP',
+      },
+      { index: 3, content: { parts: [{ thought: true, text: 'private summary' }] }, finishReason: 'MAX_TOKENS' },
+      { index: 4, content: { parts: [{ text: 'plain answer' }] }, finishReason: 'STOP' },
+    ],
+    usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3, thoughtsTokenCount: 4 },
+  }, 'demo');
+  assert.deepEqual(result.choices.map(c => [c.index, c.message.content, c.finish_reason]), [
+    [2, 'answer! 🌍', 'stop'], [3, '', 'length'], [4, 'plain answer', 'stop'],
+  ]);
+  assert.deepEqual(result.usage, { prompt_tokens: 5, completion_tokens: 3, total_tokens: 12 });
+});
+
+async function collectGeminiThoughtStream(frames) {
+  const input = frames.map(f => 'data: ' + JSON.stringify(f) + '\n\n').join('');
+  const output = (await Array.fromAsync(geminiSSEToOpenAI(new Response(input).body, 'demo'))).join('');
+  assert.ok(output.endsWith('data: [DONE]\n\n'));
+  return output.split('\n').filter(line => line.startsWith('data: {')).map(line => JSON.parse(line.slice(6)));
+}
+
+test('Gemini thought summaries are omitted from SSE before and between visible deltas', async () => {
+  const frames = await collectGeminiThoughtStream([
+    { candidates: [{ content: { parts: [{ thought: true, text: 'before' }] } }] },
+    { candidates: [{ content: { parts: [{ text: 'answer' }, { thought: true, text: 'between' }, { thought: false, text: '!' }] } }] },
+    { candidates: [{ content: { parts: [{ thoughtSignature: 'fixture-signature', text: ' 🌍' }, { thought: true, text: 'after' }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 3, thoughtsTokenCount: 4 } },
+  ]);
+  assert.deepEqual(frames.map(f => f.choices[0].delta.content).filter(Boolean), ['answer', '!', ' 🌍']);
+  assert.equal(frames.filter(f => f.choices[0].delta.role === 'assistant').length, 1);
+  assert.equal(frames.at(-1).choices[0].finish_reason, 'stop');
+  assert.deepEqual(frames.at(-1).usage, { prompt_tokens: 5, completion_tokens: 3, total_tokens: 12 });
+});
+
+test('Gemini thought-only SSE has no visible text and preserves finish and usage', async () => {
+  const frames = await collectGeminiThoughtStream([
+    { candidates: [{ content: { parts: [{ thought: true, text: 'summary' }] } }] },
+    { candidates: [{ content: { parts: [{ thought: true, text: 'more summary' }] }, finishReason: 'MAX_TOKENS' }],
+      usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 0, thoughtsTokenCount: 8 } },
+  ]);
+  assert.equal(frames.map(f => f.choices[0].delta.content ?? '').join(''), '');
+  assert.equal(frames.at(-1).choices[0].finish_reason, 'length');
+  assert.deepEqual(frames.at(-1).usage, { prompt_tokens: 5, completion_tokens: 0, total_tokens: 13 });
+});
+
+test('Gemini thought summaries do not hide normal tool calls in JSON or SSE', async () => {
+  const payload = { candidates: [{ content: { parts: [
+    { thought: true, text: 'summary' },
+    { functionCall: { id: 'fixture-call', name: 'lookup', args: { query: 'example' } } },
+  ] }, finishReason: 'STOP' }] };
+  const choice = geminiToOpenAIResponse(payload, 'demo').choices[0];
+  const expected = { id: 'fixture-call', type: 'function', function: { name: 'lookup', arguments: '{"query":"example"}' } };
+  assert.equal(choice.message.content, null);
+  assert.deepEqual(choice.message.tool_calls, [expected]);
+  assert.equal(choice.finish_reason, 'tool_calls');
+
+  const frames = await collectGeminiThoughtStream([payload]);
+  assert.equal(frames.map(f => f.choices[0].delta.content ?? '').join(''), '');
+  assert.deepEqual(frames.flatMap(f => f.choices[0].delta.tool_calls ?? []), [{ index: 0, ...expected }]);
+  assert.equal(frames.at(-1).choices[0].finish_reason, 'tool_calls');
+});
+
 test('geminiToOpenAIResponse and geminiSSEToOpenAI preserve supplied functionCall IDs without collisions', async () => {
   const { geminiToOpenAIResponse, geminiSSEToOpenAI } = await import('./lib/wire.ts');
   const payload = {

@@ -273,7 +273,7 @@ test('POST /v1/chat/completions routes to Gemini upstream wire (JSON and SSE)', 
         calls.push({ url: reqUrl, headers: init.headers, body: JSON.parse(init.body) });
         if (reqUrl.includes('streamGenerateContent')) {
           return sseResponse([
-            'data: {"candidates":[{"content":{"parts":[{"text":"Hello "}]}}]}\n\n',
+            'data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"fixture hidden thought"},{"text":"Hello "}]}}]}\n\n',
             'data: {"candidates":[{"content":{"parts":[{"text":"Gemini"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}\n\n',
           ]);
         }
@@ -281,7 +281,7 @@ test('POST /v1/chat/completions routes to Gemini upstream wire (JSON and SSE)', 
           responseId: 'resp-1',
           candidates: [
             {
-              content: { parts: [{ text: 'Gemini JSON reply' }] },
+              content: { parts: [{ thought: true, text: 'fixture hidden thought' }, { text: 'Gemini JSON reply' }] },
               finishReason: 'STOP',
             },
           ],
@@ -319,6 +319,7 @@ test('POST /v1/chat/completions routes to Gemini upstream wire (JSON and SSE)', 
       assert.equal(sseRes.status, 200);
       const sseText = await sseRes.text();
       assert.ok(calls[1].url.includes(':streamGenerateContent?alt=sse'));
+      assert.ok(!sseText.includes('fixture hidden thought'));
       assert.ok(sseText.includes('"content":"Hello "'));
       assert.ok(sseText.includes('"content":"Gemini"'));
       assert.ok(sseText.includes('"total_tokens":7'));
@@ -337,13 +338,13 @@ test('POST /v1/messages converts Anthropic client to OpenAI/Gemini upstream and 
         if (reqUrl.includes('generativelanguage.googleapis.com')) {
           if (reqUrl.includes('streamGenerateContent')) {
             return sseResponse([
-              'data: {"candidates":[{"content":{"parts":[{"text":"Streamed "}]}}]}\n\n',
+              'data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"fixture hidden thought"},{"text":"Streamed "}]}}]}\n\n',
               'data: {"candidates":[{"content":{"parts":[{"text":"answer"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":2,"totalTokenCount":10}}\n\n',
             ]);
           }
           return Response.json({
             responseId: 'g-1',
-            candidates: [{ content: { parts: [{ text: 'From Gemini' }] }, finishReason: 'STOP' }],
+            candidates: [{ content: { parts: [{ thought: true, text: 'fixture hidden thought' }, { text: 'From Gemini' }] }, finishReason: 'STOP' }],
             usageMetadata: { promptTokenCount: 6, candidatesTokenCount: 2, totalTokenCount: 8 },
           });
         }
@@ -405,6 +406,7 @@ test('POST /v1/messages converts Anthropic client to OpenAI/Gemini upstream and 
       const sse = await r3.text();
       assert.ok(sse.includes('event: message_start'));
       assert.ok(sse.includes('event: content_block_delta'));
+      assert.ok(!sse.includes('fixture hidden thought'));
       assert.ok(sse.includes('Streamed '));
       assert.ok(sse.includes('answer'));
       assert.ok(sse.includes('event: message_delta'));

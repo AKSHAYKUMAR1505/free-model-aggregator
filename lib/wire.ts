@@ -694,7 +694,8 @@ function geminiCandidateChoice(candidate: Json, index: number, blocked = false):
   let callIndex = 0;
   for (const part of parts) {
     if (!isRecord(part)) continue;
-    if (typeof part.text === 'string') text += part.text;
+    // Gemini marks thought summaries separately from the final answer.
+    if (part.thought !== true && typeof part.text === 'string') text += part.text;
     if (isRecord(part.functionCall)) {
       const supplied = typeof part.functionCall.id === 'string' && part.functionCall.id.trim() !== '' ? part.functionCall.id.trim() : null;
       let id = supplied;
@@ -830,7 +831,7 @@ export async function* geminiSSEToOpenAI(upstream: ReadableStream<Uint8Array>, m
         }
         for (const part of parts) {
           if (!isRecord(part)) continue;
-          if (typeof part.text === 'string' && part.text !== '') {
+          if (part.thought !== true && typeof part.text === 'string' && part.text !== '') {
             out += first() + sseEvent(null, openAIChunk(model, { content: part.text }, null, null));
           }
           if (isRecord(part.functionCall)) {
